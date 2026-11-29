@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/menu_item.dart';
 import '../services/tenant_menu_service.dart';
-import '../tenant_menu_colors.dart';
+import '../../../core/theme/app_colors.dart';
 import 'menu_card.dart';
 
 /// Bagian daftar menu milik satu tenant.
@@ -49,7 +49,7 @@ class _MenuListSectionState extends State<MenuListSection> {
         if (snapshot.hasError) {
           return _MessageView(
             icon: Icons.error_outline,
-            iconColor: Colors.redAccent,
+            iconColor: AppColors.error,
             title: 'Gagal memuat menu',
             subtitle: 'Periksa koneksi internetmu lalu coba lagi.',
             onRetry: _reload,
@@ -61,7 +61,7 @@ class _MenuListSectionState extends State<MenuListSection> {
         if (menus.isEmpty) {
           return const _MessageView(
             icon: Icons.restaurant_menu,
-            iconColor: TenantMenuColors.primary,
+            iconColor: AppColors.primary,
             title: 'Belum ada menu',
             subtitle: 'Warung ini belum menambahkan menu.',
           );
@@ -109,10 +109,7 @@ class _MessageView extends StatelessWidget {
         children: [
           Icon(icon, size: 48, color: iconColor),
           const SizedBox(height: 12),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(subtitle, textAlign: TextAlign.center),
           if (onRetry != null) ...[

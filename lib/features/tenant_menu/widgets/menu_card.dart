@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../models/menu_item.dart';
-import '../tenant_menu_colors.dart';
 
 /// Mengubah angka 15000 menjadi teks "Rp 15.000".
 String _formatRupiah(double value) {
@@ -23,80 +23,66 @@ class MenuCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     // Menu hanya bisa dipesan kalau tersedia DAN stoknya masih ada
     final canOrder = menu.isAvailable && menu.stock > 0;
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildImage(),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  menu.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: TenantMenuColors.primary,
+    // Card mengikuti cardTheme dari Global Theme (putih, sudut 16).
+    // margin dibuat 0 supaya jarak antar-kartu tetap diatur oleh daftar menu.
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildImage(),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    menu.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium,
                   ),
-                ),
-                if (menu.description != null && menu.description!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      menu.description!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
+                  if (menu.description != null && menu.description!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        menu.description!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall,
                       ),
                     ),
+                  const SizedBox(height: 6),
+                  Text(_formatRupiah(menu.price), style: textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    canOrder ? 'Stok Tersedia: ${menu.stock} Porsi' : 'Habis',
+                    style: textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: canOrder ? AppColors.textPrimary : AppColors.error,
+                    ),
                   ),
-                const SizedBox(height: 6),
-                Text(
-                  _formatRupiah(menu.price),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: TenantMenuColors.primary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  canOrder ? 'Stok Tersedia: ${menu.stock} Porsi' : 'Habis',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: canOrder ? Colors.black87 : Colors.redAccent,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          // Tombol tambah. Kalau onPressed bernilai null, tombol otomatis nonaktif.
-          IconButton.filled(
-            // TODO: sambungkan ke fitur keranjang (dikerjakan teman)
-            onPressed: canOrder ? () {} : null,
-            icon: const Icon(Icons.add, size: 18),
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(
-              backgroundColor: TenantMenuColors.primary,
+            const SizedBox(width: 8),
+            // Tombol tambah. Kalau onPressed bernilai null, tombol otomatis nonaktif.
+            // Warnanya otomatis diambil dari tema (primary).
+            IconButton.filled(
+              // TODO: sambungkan ke fitur keranjang (dikerjakan teman)
+              onPressed: canOrder ? () {} : null,
+              icon: const Icon(Icons.add, size: 18),
+              visualDensity: VisualDensity.compact,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -107,8 +93,8 @@ class MenuCard extends StatelessWidget {
     Widget placeholder() => Container(
       width: 72,
       height: 72,
-      color: const Color(0xFFD9DBF2),
-      child: const Icon(Icons.fastfood, color: TenantMenuColors.primary),
+      color: AppColors.lightBlue,
+      child: const Icon(Icons.fastfood, color: AppColors.primary),
     );
 
     return ClipRRect(

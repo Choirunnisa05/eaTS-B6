@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/tenant.dart';
 import '../services/tenant_menu_service.dart';
-import '../tenant_menu_colors.dart';
+import '../../../core/theme/app_colors.dart';
 import '../widgets/tenant_header.dart';
 import '../widgets/menu_list_section.dart';
 
@@ -36,7 +36,6 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TenantMenuColors.background,
       body: FutureBuilder<Tenant>(
         future: _tenantFuture,
         builder: (context, snapshot) {
@@ -56,15 +55,11 @@ class _TenantDetailScreenState extends State<TenantDetailScreen> {
             padding: EdgeInsets.zero,
             children: [
               TenantHeader(tenant: tenant),
-              const Padding(
-                padding: EdgeInsets.all(16),
+              Padding(
+                padding: const EdgeInsets.all(16),
                 child: Text(
                   'Menu Tersedia',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: TenantMenuColors.primary,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium, 
                 ),
               ),
               MenuListSection(tenantId: tenant.id),
@@ -94,12 +89,12 @@ class _ErrorView extends StatelessWidget {
               const Icon(
                 Icons.error_outline,
                 size: 56,
-                color: Colors.redAccent,
+                color: AppColors.error,
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Gagal memuat data warung',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               const Text(

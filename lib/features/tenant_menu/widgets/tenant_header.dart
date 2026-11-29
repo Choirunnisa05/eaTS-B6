@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../models/tenant.dart';
-import '../tenant_menu_colors.dart';
 
 /// Banner bagian atas halaman detail tenant.
 class TenantHeader extends StatelessWidget {
@@ -11,6 +11,11 @@ class TenantHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    // Putih agak transparan untuk teks pendukung (alamat dan ikon lokasi)
+    final subtleWhite = AppColors.textWhite.withValues(alpha: 0.7);
+
     return SizedBox(
       height: 240,
       child: Stack(
@@ -41,7 +46,10 @@ class TenantHeader extends StatelessWidget {
                   children: [
                     IconButton(
                       onPressed: () => Navigator.maybePop(context),
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      icon: const Icon(
+                        Icons.arrow_back,
+                        color: AppColors.textWhite,
+                      ),
                     ),
                     const Spacer(),
                     IconButton(
@@ -49,7 +57,7 @@ class TenantHeader extends StatelessWidget {
                       onPressed: () {},
                       icon: const Icon(
                         Icons.shopping_cart_outlined,
-                        color: Colors.white,
+                        color: AppColors.textWhite,
                       ),
                     ),
                   ],
@@ -67,25 +75,23 @@ class TenantHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildStatusBadge(),
+                _buildStatusBadge(textTheme),
                 const SizedBox(height: 8),
                 Text(
                   tenant.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
+                  style: textTheme.headlineMedium?.copyWith(
+                    color: AppColors.textWhite,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.location_on_outlined,
                       size: 16,
-                      color: Colors.white70,
+                      color: subtleWhite,
                     ),
                     const SizedBox(width: 4),
                     Expanded(
@@ -93,9 +99,8 @@ class TenantHeader extends StatelessWidget {
                         tenant.address,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: subtleWhite,
                         ),
                       ),
                     ),
@@ -123,29 +128,24 @@ class TenantHeader extends StatelessWidget {
 
   Widget _buildPlaceholder() {
     return Container(
-      color: const Color(0xFFD9DBF2),
+      color: AppColors.lightBlue,
       child: const Center(
-        child: Icon(
-          Icons.storefront,
-          size: 64,
-          color: TenantMenuColors.primary,
-        ),
+        child: Icon(Icons.storefront, size: 64, color: AppColors.primary),
       ),
     );
   }
 
-  Widget _buildStatusBadge() {
+  Widget _buildStatusBadge(TextTheme textTheme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: tenant.isOpen ? TenantMenuColors.open : TenantMenuColors.closed,
+        color: tenant.isOpen ? AppColors.success : AppColors.textSecondary,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         tenant.isOpen ? 'BUKA' : 'TUTUP',
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
+        style: textTheme.bodySmall?.copyWith(
+          color: AppColors.textWhite,
           fontWeight: FontWeight.bold,
         ),
       ),
