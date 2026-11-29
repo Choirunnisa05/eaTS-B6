@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 class CourierHomeScreen extends StatefulWidget {
   const CourierHomeScreen({super.key});
 
@@ -10,13 +12,11 @@ class CourierHomeScreen extends StatefulWidget {
 class _CourierHomeScreenState extends State<CourierHomeScreen> {
   bool isOnline = true;
 
-  static const Color primaryColor = Color(0xFF1B207A);
-  static const Color backgroundColor = Color(0xFFF4F5FC);
-
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
-      backgroundColor: backgroundColor,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -28,32 +28,32 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                 children: [
                   const CircleAvatar(
                     radius: 24,
-                    backgroundColor: Color(0xFFE3E6F8),
-                    child: Icon(Icons.delivery_dining, color: primaryColor),
+                    backgroundColor: AppColors.lightBlue,
+                    child: Icon(
+                      Icons.delivery_dining,
+                      color: AppColors.primary,
+                    ),
                   ),
+
                   const SizedBox(width: 12),
-                  const Expanded(
+
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Text('Halo, Rizky! 👋', style: textTheme.titleLarge),
                         Text(
-                          'Halo, Rizky! 👋',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: primaryColor,
-                          ),
-                        ),
-                        Text(
-                          'Kamu sedang online',
-                          style: TextStyle(color: Colors.grey, fontSize: 12),
+                          isOnline
+                              ? 'Kamu sedang online'
+                              : 'Kamu sedang offline',
+                          style: textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
+
                   Switch(
                     value: isOnline,
-                    activeThumbColor: Colors.green,
                     onChanged: (value) {
                       setState(() {
                         isOnline = value;
@@ -70,13 +70,13 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
-                  color: isOnline ? const Color(0xFF4CAF50) : Colors.grey,
+                  color: isOnline ? AppColors.success : AppColors.textSecondary,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   isOnline ? '✓ Siap menerima pesanan baru' : 'Sedang offline',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textWhite,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -85,38 +85,24 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
               const SizedBox(height: 25),
 
               // STATISTIK
-              const Text(
-                'Statistik Hari Ini',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: primaryColor,
-                ),
-              ),
+              Text('Statistik Hari Ini', style: textTheme.titleMedium),
 
               const SizedBox(height: 12),
 
               Row(
                 children: [
-                  _statCard('SELESAI', '12'),
+                  _statCard(context, 'SELESAI', '12'),
                   const SizedBox(width: 8),
-                  _statCard('PENGHASILAN', 'Rp 45k'),
+                  _statCard(context, 'PENGHASILAN', 'Rp 45k'),
                   const SizedBox(width: 8),
-                  _statCard('RATING', '4.8 ⭐'),
+                  _statCard(context, 'RATING', '4.8 ⭐'),
                 ],
               ),
 
               const SizedBox(height: 30),
 
               // PESANAN MASUK
-              const Text(
-                'Pesanan Masuk',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: primaryColor,
-                ),
-              ),
+              Text('Pesanan Masuk', style: textTheme.titleMedium),
 
               const SizedBox(height: 15),
 
@@ -127,7 +113,7 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                   horizontal: 20,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -135,20 +121,21 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                     const Icon(
                       Icons.access_time_filled,
                       size: 48,
-                      color: Color(0xFFBFC5DF),
+                      color: AppColors.textSecondary,
                     ),
+
                     const SizedBox(height: 15),
+
                     Text(
                       isOnline
                           ? 'Menunggu pesanan masuk...'
                           : 'Kamu sedang offline',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: primaryColor,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: textTheme.titleMedium,
                     ),
+
                     const SizedBox(height: 8),
+
                     Text(
                       isOnline
                           ? 'Tetaplah berada di dekat area kampus '
@@ -156,7 +143,7 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                           : 'Aktifkan status online untuk '
                                 'menerima pesanan.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.grey, fontSize: 12),
+                      style: textTheme.bodySmall,
                     ),
                   ],
                 ),
@@ -169,8 +156,6 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
       // BOTTOM NAVIGATION
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 0,
-        selectedItemColor: primaryColor,
-        unselectedItemColor: Colors.grey,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.assignment), label: 'Tugas'),
           BottomNavigationBarItem(
@@ -183,29 +168,24 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
     );
   }
 
-  Widget _statCard(String title, String value) {
+  // REUSABLE STATISTICS CARD
+  Widget _statCard(BuildContext context, String title, String value) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 5),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 9, color: Colors.grey),
-            ),
+            Text(title, style: textTheme.bodySmall?.copyWith(fontSize: 10)),
+
             const SizedBox(height: 6),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: primaryColor,
-              ),
-            ),
+
+            Text(value, style: textTheme.titleMedium),
           ],
         ),
       ),
