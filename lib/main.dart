@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/theme/app_theme.dart';
 import 'screens/connection_test_screen.dart';
 
 /// Titik awal aplikasi eaTS.
@@ -44,11 +45,10 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'eaTS',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        // Biru tua sebagai warna utama, sesuai rancangan desain eaTS.
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B2A6B)),
-        useMaterial3: true,
-      ),
+
+      // Tema global eaTS (warna dan font terpusat di lib/core/theme).
+      theme: AppTheme.lightTheme,
+
       // Sementara: layar uji koneksi. Nanti diganti Splash Screen (Week berikutnya).
       home: const ConnectionTestScreen(),
     );
