@@ -1,20 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
+import 'screens/connection_test_screen.dart';
 
+/// Titik awal aplikasi eaTS.
+/// Urutan: siapkan Flutter -> baca file .env -> inisialisasi Supabase -> jalankan aplikasi.
 Future<void> main() async {
+  // Wajib dipanggil jika ada proses async sebelum runApp().
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Supabase
-  await Supabase.initialize(
-    url: 'https://xteigclclzjfprfnylml.supabase.co',
-    publishableKey: 'sb_publishable_a6j8H21KEZ3CV8vBhhZIKw_dpBNQeWL',
-  );
+  try {
+    // 1. Baca kredensial dari file .env (tidak ikut ke GitHub).
+    await dotenv.load(fileName: '.env');
 
-  runApp(const MyApp());
+    final supabaseUrl = dotenv.env['SUPABASE_URL'];
+    final supabasePublishableKey = dotenv.env['SUPABASE_PUBLISHABLE_KEY'];
+
+    if (supabaseUrl == null ||
+        supabaseUrl.isEmpty ||
+        supabasePublishableKey == null ||
+        supabasePublishableKey.isEmpty) {
+      throw Exception('SUPABASE_URL atau SUPABASE_PUBLISHABLE_KEY belum diisi di file .env');
+    }
+
+    // 2. Hubungkan aplikasi ke project Supabase.
+    await Supabase.initialize(url: supabaseUrl, publishableKey: supabasePublishableKey);
+
+    // 3. Jalankan aplikasi.
+    runApp(const MyApp());
+  } catch (e) {
+    // Jika konfigurasi bermasalah, tampilkan pesan yang jelas (bukan layar merah).
+    runApp(_StartupErrorApp(message: e.toString()));
+  }
 }
 
+/// Akar aplikasi eaTS.
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -24,38 +46,34 @@ class MyApp extends StatelessWidget {
       title: 'eaTS',
       debugShowCheckedModeBanner: false,
 
-      // Global Theme eaTS
+      // Tema global eaTS (warna dan font terpusat di lib/core/theme).
       theme: AppTheme.lightTheme,
 
-      // Temporary home before feature integration
-      home: const MyHomePage(),
+      // Sementara: layar uji koneksi. Nanti diganti Splash Screen (Week berikutnya).
+      home: const ConnectionTestScreen(),
     );
   }
 }
 
-class MyHomePage extends StatelessWidget {
-  const MyHomePage({super.key});
+/// Layar sederhana yang tampil bila aplikasi gagal start (mis. .env belum dibuat).
+class _StartupErrorApp extends StatelessWidget {
+  const _StartupErrorApp({required this.message});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('eaTS')),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Welcome to eaTS!',
-              style: Theme.of(context).textTheme.headlineMedium,
+    return MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'eaTS gagal dijalankan.\n\n$message\n\n'
+              'Pastikan file .env sudah dibuat dan terdaftar di pubspec.yaml (assets).',
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Jajan Cepat, Kuliah Tepat!',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(onPressed: () {}, child: const Text('Mulai')),
-          ],
+          ),
         ),
       ),
     );
