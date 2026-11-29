@@ -1,477 +1,414 @@
+// lib/screens/edit_profil_screen.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
- 
-const _navy = Color(0xFF1A237E);
-const _latar = Color(0xFFF1F4FD);
-const _abu = Color(0xFFF3F4F6);
- 
-/// Edit Profil untuk tabel `profiles`
-/// (role: buyer / seller / courier). Tampilan mengikuti Figma.
+import '../core/theme/app_colors.dart';
+
 class EditProfilScreen extends StatefulWidget {
-  final Map<String, dynamic> data;
-  const EditProfilScreen({super.key, required this.data});
+  const EditProfilScreen({super.key});
   @override
   State<EditProfilScreen> createState() => _EditProfilScreenState();
 }
- 
+
 class _EditProfilScreenState extends State<EditProfilScreen> {
-  final _sb = Supabase.instance.client;
- 
-  late final TextEditingController _nama;
-  late final TextEditingController _noHp;
-  late final TextEditingController _nrp;
-  late final TextEditingController _departemen;
-  late final TextEditingController _plat;
-  final _namaTenant = TextEditingController();
-  final _lokasi = TextEditingController();
-  final _kategori = TextEditingController();
-  late String _kendaraan;
-  bool _loading = false;
- 
-  // Data tenant (khusus seller). Nama kolom dideteksi otomatis.
+  final _db = Supabase.instance.client;
+  Map<String, dynamic>? _profile;
   Map<String, dynamic>? _tenant;
-  String? _kNama, _kLokasi, _kKategori;
- 
-  static const _jenisKendaraan = ['Sepeda Motor', 'Sepeda', 'Jalan Kaki'];
-  static const _ownerKeys = ['owner_id', 'profile_id', 'user_id', 'seller_id'];
-  static const _namaKeys = ['nama_tenant', 'name', 'tenant_name'];
-  static const _lokasiKeys = [
-    'lokasi_kantin',
-    'location',
-    'canteen_location',
-    'lokasi'
-  ];
-  static const _kategoriKeys = [
-    'kategori_makanan',
-    'category',
-    'food_category',
-    'kategori'
-  ];
- 
-  String get _role => widget.data['role'];
- 
+  bool _loading = true;
+  bool _saving = false;
+
+  final _nameCtrl = TextEditingController();
+  final _nrpCtrl = TextEditingController();
+  final _deptCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+
+  String _vehicleType = 'Sepeda Motor';
+  static const _vehicleOptions = ['Sepeda Motor', 'Motor', 'Sepeda', 'Jalan Kaki'];
+  final _plateCtrl = TextEditingController();
+
+  final _tenantNameCtrl = TextEditingController();
+  final _locationCtrl = TextEditingController();
+  String _kategori = 'Indonesian Food';
+  final _kategoriCtrl = TextEditingController();
+
+  String _role = 'buyer';
+
   @override
   void initState() {
     super.initState();
-    final d = widget.data;
-    _nama = TextEditingController(text: d['full_name'] ?? '');
-    _noHp = TextEditingController(text: d['phone'] ?? '');
-    _nrp = TextEditingController(text: d['nrp'] ?? '');
-    _departemen = TextEditingController(text: d['departemen'] ?? '');
-    _plat = TextEditingController(text: d['vehicle_plate'] ?? '');
-    final k = d['vehicle_type'] as String?;
-    _kendaraan = _jenisKendaraan.contains(k) ? k! : _jenisKendaraan.first;
-    if (_role == 'seller') _muatTenant();
+    _load();
   }
- 
-  String? _pilih(Map<String, dynamic> row, List<String> kandidat) {
-    for (final k in kandidat) {
-      if (row.containsKey(k)) return k;
+
+  Future<void> _load() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    final p = await _db.from('profiles').select().eq('id', uid).maybeSingle();
+    _profile = p;
+    _role = p?['role'] ?? 'buyer';
+    _nameCtrl.text = p?['full_name'] ?? '';
+    _nrpCtrl.text = p?['nrp'] ?? '';
+    _deptCtrl.text = p?['departemen'] ?? '';
+    _phoneCtrl.text = p?['phone'] ?? '';
+    final vt = p?['vehicle_type'] ?? 'Sepeda Motor';
+    _vehicleType = _vehicleOptions.contains(vt) ? vt : 'Sepeda Motor';
+    _plateCtrl.text = p?['vehicle_plate'] ?? '';
+
+    if (_role == 'seller') {
+      final t = await _db.from('tenants').select().eq('owner_id', uid).maybeSingle();
+      _tenant = t;
+      _tenantNameCtrl.text = t?['name'] ?? '';
+      _locationCtrl.text = t?['address'] ?? '';
+      _kategori = t?['description'] ?? 'Indonesian Food';
+      _kategoriCtrl.text = _kategori;
     }
-    return null;
+    if (mounted) setState(() => _loading = false);
   }
- 
-  Future<void> _muatTenant() async {
-    for (final owner in _ownerKeys) {
-      try {
-        final t = await _sb
-            .from('tenants')
-            .select()
-            .eq(owner, widget.data['id'])
-            .maybeSingle();
-        if (t == null) continue;
-        if (!mounted) return;
-        setState(() {
-          _tenant = t;
-          _kNama = _pilih(t, _namaKeys);
-          _kLokasi = _pilih(t, _lokasiKeys);
-          _kKategori = _pilih(t, _kategoriKeys);
-          if (_kNama != null) _namaTenant.text = '${t[_kNama] ?? ''}';
-          if (_kLokasi != null) _lokasi.text = '${t[_kLokasi] ?? ''}';
-          if (_kKategori != null) _kategori.text = '${t[_kKategori] ?? ''}';
-        });
-        return;
-      } catch (_) {
-        // kolom pemilik bukan ini, coba kandidat berikutnya
-      }
-    }
-  }
- 
-  Future<void> _simpan() async {
-    setState(() => _loading = true);
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
     try {
-      final update = <String, dynamic>{
-        'full_name': _nama.text.trim(),
-        'phone': _noHp.text.trim(),
-      };
-      if (_role != 'seller') {
-        update['nrp'] = _nrp.text.trim();
-        update['departemen'] = _departemen.text.trim();
-      }
-      if (_role == 'courier') {
-        update['vehicle_type'] = _kendaraan;
-        update['vehicle_plate'] = _plat.text.trim();
-      }
-      await _sb.from('profiles').update(update).eq('id', widget.data['id']);
- 
-      if (_role == 'seller' && _tenant != null) {
-        final t = <String, dynamic>{};
-        if (_kNama != null) t[_kNama!] = _namaTenant.text.trim();
-        if (_kLokasi != null) t[_kLokasi!] = _lokasi.text.trim();
-        if (_kKategori != null) t[_kKategori!] = _kategori.text.trim();
-        if (t.isNotEmpty) {
-          await _sb.from('tenants').update(t).eq('id', _tenant!['id']);
+      await _db.from('profiles').update({
+        'full_name': _nameCtrl.text.trim(),
+        'nrp': _nrpCtrl.text.trim(),
+        'departemen': _deptCtrl.text.trim(),
+        'phone': _phoneCtrl.text.trim(),
+        if (_role == 'courier') 'vehicle_type': _vehicleType,
+        if (_role == 'courier') 'vehicle_plate': _plateCtrl.text.trim(),
+      }).eq('id', uid);
+
+      if (_role == 'seller') {
+        if (_tenant != null) {
+          await _db.from('tenants').update({
+            'name': _tenantNameCtrl.text.trim(),
+            'address': _locationCtrl.text.trim(),
+            'description': _kategoriCtrl.text.trim(),
+          }).eq('owner_id', uid);
+        } else {
+          await _db.from('tenants').insert({
+            'owner_id': uid,
+            'name': _tenantNameCtrl.text.trim(),
+            'address': _locationCtrl.text.trim(),
+            'description': _kategoriCtrl.text.trim(),
+          });
         }
       }
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
+      if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
- 
-  // ---------- gaya ----------
-  Color get _warnaLatar => _role == 'courier' ? const Color(0xFFF7F8FA) : _latar;
- 
-  InputDecoration _dekor() {
-    Color isi;
-    bool garis = false;
-    if (_role == 'buyer') {
-      isi = Colors.white;
-      garis = true;
-    } else if (_role == 'seller') {
-      isi = _latar;
-    } else {
-      isi = _abu;
-    }
-    final b = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
-      borderSide:
-          garis ? BorderSide(color: Colors.grey.shade200) : BorderSide.none,
-    );
-    return InputDecoration(
-      filled: true,
-      fillColor: isi,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: b,
-      enabledBorder: b,
-    );
-  }
- 
-  Widget _label(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 6, top: 12),
-        child: Text(t,
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: _role == 'courier' ? Colors.grey.shade600 : _navy)),
-      );
- 
-  Widget _field(String label, TextEditingController c,
-      {TextInputType? tipe, bool readOnly = false, String? prefix}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _label(label),
-        TextField(
-          controller: c,
-          keyboardType: tipe,
-          readOnly: readOnly,
-          decoration: _dekor().copyWith(prefixText: prefix),
-        ),
-      ],
-    );
-  }
- 
-  Widget _dua(Widget a, Widget b) => Row(children: [
-        Expanded(child: a),
-        const SizedBox(width: 12),
-        Expanded(child: b),
-      ]);
- 
-  // Judul bagian: buyer/seller pakai garis biru, courier pakai teks abu kapital.
-  Widget _judul(String t) {
-    if (_role == 'courier') {
-      return Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 8, left: 4),
-        child: Text(t.toUpperCase(),
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey.shade500)),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 4),
-      child: Row(children: [
-        Container(width: 4, height: 18, color: _navy),
-        const SizedBox(width: 8),
-        Text(t,
-            style: const TextStyle(
-                fontSize: 16, fontWeight: FontWeight.bold, color: _navy)),
-      ]),
-    );
-  }
- 
-  Widget _kartuPutih(List<Widget> anak) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-        decoration: BoxDecoration(
-            color: Colors.white, borderRadius: BorderRadius.circular(16)),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: anak),
-      );
- 
-  Widget _chip(String t, {Color bg = _latar, Color fg = _navy}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        decoration:
-            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-        child: Text(t, style: TextStyle(fontSize: 11, color: fg)),
-      );
- 
-  Widget _avatar({double radius = 42}) {
-    final foto = widget.data['avatar_url'] as String?;
-    return Stack(children: [
-      CircleAvatar(
-        radius: radius,
-        backgroundColor: _latar,
-        backgroundImage:
-            (foto != null && foto.isNotEmpty) ? NetworkImage(foto) : null,
-        child: (foto == null || foto.isEmpty)
-            ? Icon(Icons.person, size: radius, color: _navy)
-            : null,
-      ),
-      Positioned(
-        right: 0,
-        bottom: 0,
-        child: GestureDetector(
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Ganti foto menyusul'))),
-          child: const CircleAvatar(
-            radius: 14,
-            backgroundColor: _navy,
-            child: Icon(Icons.camera_alt, size: 14, color: Colors.white),
-          ),
-        ),
-      ),
-    ]);
-  }
- 
-  String get _info => [widget.data['departemen'], widget.data['nrp']]
-      .where((e) => e != null && e.toString().isNotEmpty)
-      .join(' • ');
- 
-  // ---------- header per peran ----------
-  Widget _headerBuyer() => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-            color: Colors.white, borderRadius: BorderRadius.circular(16)),
-        child: Column(children: [
-          _avatar(),
-          const SizedBox(height: 10),
-          Text(widget.data['full_name'] ?? '',
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          _chip('Pembeli eaTS'),
-          if (_info.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(_info,
-                style: const TextStyle(color: Colors.grey, fontSize: 12)),
-          ],
-        ]),
-      );
- 
-  Widget _headerCourier() => Column(children: [
-        const SizedBox(height: 8),
-        _avatar(radius: 40),
-        const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-              color: Colors.white, borderRadius: BorderRadius.circular(16)),
-          child: Column(children: [
-            Text(widget.data['full_name'] ?? '',
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            _chip('Kurir eaTS'),
-            if (_info.isNotEmpty) ...[
-              const Divider(height: 24),
-              Text(_info,
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            ],
-          ]),
-        ),
-      ]);
- 
-  Widget _headerSeller() {
-    final nama = _namaTenant.text.isNotEmpty
-        ? _namaTenant.text
-        : (widget.data['full_name'] ?? '');
-    final sub = [_lokasi.text, _kategori.text]
-        .where((e) => e.isNotEmpty)
-        .join(' • ');
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Row(children: [
-        Stack(children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-                color: _latar, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.storefront, color: _navy, size: 32),
-          ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: GestureDetector(
-              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Ganti foto menyusul'))),
-              child: const CircleAvatar(
-                radius: 12,
-                backgroundColor: _navy,
-                child: Icon(Icons.camera_alt, size: 12, color: Colors.white),
-              ),
-            ),
-          ),
-        ]),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(nama,
-                style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.bold, color: _navy)),
-            if (sub.isNotEmpty)
-              Text(sub,
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            const SizedBox(height: 6),
-            _chip('TENANT eaTS', bg: _navy, fg: Colors.white),
-          ]),
-        ),
-      ]),
-    );
-  }
- 
-  // ---------- isi per peran ----------
-  List<Widget> _isiBuyer(TextEditingController email) => [
-        _judul('Informasi Pribadi'),
-        _field('Nama Lengkap', _nama),
-        _dua(_field('NRP', _nrp), _field('Departemen', _departemen)),
-        _field('Email ITS', email, readOnly: true),
-        _field('Nomor WhatsApp', _noHp,
-            tipe: TextInputType.phone, prefix: '+62  '),
-      ];
- 
-  List<Widget> _isiCourier(TextEditingController email) => [
-        _judul('Informasi Pribadi'),
-        _kartuPutih([
-          _field('Nama Lengkap', _nama),
-          _dua(_field('NRP', _nrp), _field('Departemen', _departemen)),
-          _field('Email ITS', email, readOnly: true),
-          _field('Nomor WhatsApp', _noHp,
-              tipe: TextInputType.phone, prefix: '+62  '),
-        ]),
-        _judul('Informasi Kurir'),
-        _kartuPutih([
-          _label('Jenis Kendaraan'),
-          DropdownButtonFormField<String>(
-            value: _kendaraan,
-            decoration: _dekor(),
-            items: _jenisKendaraan
-                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                .toList(),
-            onChanged: (v) => setState(() => _kendaraan = v!),
-          ),
-          _field('Nomor Kendaraan', _plat),
-        ]),
-      ];
- 
-  List<Widget> _isiSeller(TextEditingController email) => [
-        _judul('Informasi Tenant'),
-        _kartuPutih([
-          _field('Nama Tenant', _namaTenant, readOnly: _kNama == null),
-          _field('Nama Pemilik', _nama),
-          _field('Lokasi Kantin', _lokasi, readOnly: _kLokasi == null),
-          _dua(
-            _field('Nomor WhatsApp', _noHp, tipe: TextInputType.phone),
-            _field('Kategori Makanan', _kategori, readOnly: _kKategori == null),
-          ),
-        ]),
-        if (_tenant == null)
-          const Padding(
-            padding: EdgeInsets.only(top: 8, left: 4),
-            child: Text('Data tenant belum ditemukan untuk akun ini.',
-                style: TextStyle(fontSize: 11, color: Colors.grey)),
-          ),
-      ];
- 
+
   @override
   Widget build(BuildContext context) {
-    final email = TextEditingController(text: _sb.auth.currentUser?.email ?? '');
-    final Widget header = _role == 'courier'
-        ? _headerCourier()
-        : (_role == 'seller' ? _headerSeller() : _headerBuyer());
-    final List<Widget> isi = _role == 'courier'
-        ? _isiCourier(email)
-        : (_role == 'seller' ? _isiSeller(email) : _isiBuyer(email));
- 
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
-      backgroundColor: _warnaLatar,
+      backgroundColor: const Color(0xFFF5F6FA),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        leading: IconButton(icon: const Icon(Icons.arrow_back, color: AppColors.primary), onPressed: () => Navigator.pop(context)),
+        title: const Text('Edit Profile', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 16)),
         centerTitle: true,
-        iconTheme: const IconThemeData(color: _navy),
-        title: const Text('Edit Profile',
-            style: TextStyle(
-                color: _navy, fontWeight: FontWeight.bold, fontSize: 16)),
         actions: [
-          TextButton(
-            onPressed: _loading ? null : _simpan,
-            child: const Text('Simpan',
-                style: TextStyle(color: _navy, fontWeight: FontWeight.bold)),
-          ),
+          TextButton(onPressed: _saving ? null : _save, child: const Text('Simpan', style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.w700))),
         ],
       ),
-      body: SafeArea(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
         child: Column(children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [header, ...isi, const SizedBox(height: 16)],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: _navy,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(26)),
-                ),
-                icon: const Icon(Icons.save, size: 18),
-                label: Text(_loading ? 'Menyimpan...' : 'Simpan Perubahan'),
-                onPressed: _loading ? null : _simpan,
+          // Profile header — hanya untuk buyer dan courier
+          if (_role != 'seller') ...[
+            _buildProfileHeader(),
+            const SizedBox(height: 16),
+          ],
+          if (_role == 'buyer') _buildBuyerForm(),
+          if (_role == 'courier') _buildCourierForm(),
+          if (_role == 'seller') _buildSellerForm(),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Simpan Perubahan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
           ),
+          const SizedBox(height: 24),
         ]),
       ),
     );
   }
+
+  Widget _buildProfileHeader() {
+    final name = _nameCtrl.text.isNotEmpty ? _nameCtrl.text : 'Pengguna';
+    final nrp = _nrpCtrl.text;
+    final dept = _deptCtrl.text;
+    final avatarUrl = _profile?['avatar_url'];
+
+    String roleLabel = 'Pembeli eaTS';
+    String roleIcon = '👑';
+    if (_role == 'courier') { roleLabel = 'Kurir eaTS'; roleIcon = '🏍️'; }
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(children: [
+        Stack(children: [
+          CircleAvatar(
+            radius: 44,
+            backgroundColor: AppColors.lightBlue,
+            backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+            child: avatarUrl == null ? Text(
+              name.trim().split(' ').take(2).map((e) => e.isEmpty ? '' : e[0].toUpperCase()).join(),
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.primary),
+            ) : null,
+          ),
+          Positioned(bottom: 0, right: 0, child: Container(
+            padding: const EdgeInsets.all(6),
+            decoration: const BoxDecoration(color: AppColors.warning, shape: BoxShape.circle),
+            child: const Icon(Icons.camera_alt, color: Colors.white, size: 16),
+          )),
+        ]),
+        const SizedBox(height: 12),
+        Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary)),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(color: AppColors.lightBlue, borderRadius: BorderRadius.circular(20)),
+          child: Text('$roleIcon $roleLabel', style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
+        if (dept.isNotEmpty || nrp.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text('$dept • $nrp', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _buildBuyerForm() {
+    final email = _db.auth.currentUser?.email ?? '';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _Field(label: 'Nama Lengkap', controller: _nameCtrl),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _Field(label: 'NRP', controller: _nrpCtrl)),
+          const SizedBox(width: 10),
+          Expanded(child: _Field(label: 'Departemen', controller: _deptCtrl)),
+        ]),
+        const SizedBox(height: 12),
+        _ReadOnlyField(label: 'Email ITS', value: email),
+        const SizedBox(height: 12),
+        _Field(label: 'Nomor WhatsApp', controller: _phoneCtrl),
+      ]),
+    );
+  }
+
+  Widget _buildCourierForm() {
+    final email = _db.auth.currentUser?.email ?? '';
+    return Column(children: [
+      const Text('INFORMASI PRIBADI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 1.2)),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _Field(label: 'Nama Lengkap', controller: _nameCtrl),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _Field(label: 'NRP', controller: _nrpCtrl)),
+            const SizedBox(width: 10),
+            Expanded(child: _Field(label: 'Departemen', controller: _deptCtrl)),
+          ]),
+          const SizedBox(height: 12),
+          _ReadOnlyField(label: 'Email ITS', value: email),
+          const SizedBox(height: 12),
+          _Field(label: 'Nomor WhatsApp', controller: _phoneCtrl),
+        ]),
+      ),
+      const SizedBox(height: 20),
+      const Text('INFORMASI KURIR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 1.2)),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Jenis Kendaraan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1A237E))),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            value: _vehicleType,
+            style: const TextStyle(fontSize: 14, color: Color(0xFF1A237E), fontWeight: FontWeight.w600),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: const Color(0xFFF5F6FA),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF1A237E), width: 1.5)),
+            ),
+            items: _vehicleOptions.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) => setState(() => _vehicleType = v!),
+          ),
+          const SizedBox(height: 12),
+          _Field(label: 'Nomor Kendaraan', controller: _plateCtrl),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _buildSellerForm() {
+    final tenantName = _tenantNameCtrl.text.isNotEmpty ? _tenantNameCtrl.text : 'Warung';
+    final location = _locationCtrl.text.isNotEmpty ? _locationCtrl.text : '-';
+    final imageUrl = _tenant?['image_url'] as String?;
+
+    return Column(children: [
+      // Tenant header card dengan foto
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: imageUrl != null && imageUrl.isNotEmpty
+              ? Image.network(imageUrl, width: 60, height: 60, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(width: 60, height: 60, color: AppColors.lightBlue,
+                    child: const Icon(Icons.storefront, color: AppColors.primary, size: 32)))
+              : Container(width: 60, height: 60, color: AppColors.lightBlue,
+                  child: const Icon(Icons.storefront, color: AppColors.primary, size: 32)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(tenantName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary))),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(8)),
+                child: const Text('Aktif', style: TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.w700))),
+            ]),
+            const SizedBox(height: 2),
+            Text('$location • ${_kategoriCtrl.text.isNotEmpty ? _kategoriCtrl.text : _kategori}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            const SizedBox(height: 4),
+            Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
+              child: const Text('TENANT eaTS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
+          ])),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      Row(children: [
+        Container(width: 4, height: 20, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
+        const SizedBox(width: 8),
+        const Text('Informasi Tenant', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
+      ]),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _Field(label: 'Nama Tenant', controller: _tenantNameCtrl),
+          const SizedBox(height: 12),
+          _Field(label: 'Nama Pemilik', controller: _nameCtrl),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _Field(label: 'Lokasi Kantin', controller: _locationCtrl)),
+            const SizedBox(width: 8),
+            Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: AppColors.lightBlue, borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.home_rounded, color: AppColors.primary, size: 24)),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _Field(label: 'Nomor WhatsApp', controller: _phoneCtrl)),
+            const SizedBox(width: 10),
+            Expanded(child: _Field(label: 'Kategori Makanan', controller: _kategoriCtrl)),
+          ]),
+        ]),
+      ),
+    ]);
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose(); _nrpCtrl.dispose(); _deptCtrl.dispose();
+    _phoneCtrl.dispose(); _plateCtrl.dispose();
+    _tenantNameCtrl.dispose(); _locationCtrl.dispose(); _kategoriCtrl.dispose();
+    super.dispose();
+  }
 }
- 
+
+// ── Shared form widgets ───────────────────────────────────────────
+
+class _Field extends StatelessWidget {
+  const _Field({required this.label, required this.controller});
+  final String label;
+  final TextEditingController controller;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1A237E))),
+    const SizedBox(height: 6),
+    TextField(
+      controller: controller,
+      style: const TextStyle(fontSize: 14, color: Color(0xFF1A237E)),
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: const Color(0xFFF5F6FA),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF1A237E), width: 1.5)),
+      ),
+    ),
+  ]);
+}
+
+class _ReadOnlyField extends StatelessWidget {
+  const _ReadOnlyField({required this.label, required this.value});
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1A237E))),
+    const SizedBox(height: 6),
+    Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(color: const Color(0xFFF5F6FA), borderRadius: BorderRadius.circular(10)),
+      child: Text(value, style: const TextStyle(fontSize: 14, color: Color(0xFF9E9E9E))),
+    ),
+  ]);
+}
+
+class _PhoneField extends StatelessWidget {
+  const _PhoneField({required this.controller});
+  final TextEditingController controller;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    const Text('Nomor WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1A237E))),
+    const SizedBox(height: 6),
+    Row(children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        decoration: const BoxDecoration(color: Color(0xFFEEEFF5), borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomLeft: Radius.circular(10))),
+        child: const Text('+62', style: TextStyle(fontSize: 14, color: Color(0xFF1A237E), fontWeight: FontWeight.w600)),
+      ),
+      Expanded(child: TextField(
+        controller: controller,
+        keyboardType: TextInputType.phone,
+        style: const TextStyle(fontSize: 14, color: Color(0xFF1A237E)),
+        decoration: const InputDecoration(
+          filled: true,
+          fillColor: Color(0xFFF5F6FA),
+          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          border: OutlineInputBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomRight: Radius.circular(10)), borderSide: BorderSide.none),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomRight: Radius.circular(10)), borderSide: BorderSide.none),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomRight: Radius.circular(10)), borderSide: BorderSide(color: Color(0xFF1A237E), width: 1.5)),
+        ),
+      )),
+    ]),
+  ]);
+}
