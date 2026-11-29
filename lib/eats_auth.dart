@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/theme/app_theme.dart';
+import 'features/buyer/home/models/buyer_tenant.dart';
+import 'features/buyer/home/screens/buyer_home_screen.dart';
+
 const navy = Color(0xff1b237f);
 const ink = Color(0xff121d59);
 const muted = Color(0xff596b90);
@@ -69,17 +73,20 @@ class EatsAuthApp extends StatelessWidget {
   final String? redirectError;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'eaTS',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      fontFamily: 'Plus Jakarta Sans',
-      colorScheme: ColorScheme.fromSeed(seedColor: navy, primary: navy),
-      scaffoldBackgroundColor: mist,
-    ),
-    home: EatsAuthGate(redirectError: redirectError),
-  );
+  Widget build(BuildContext context) {
+    final theme = AppTheme.lightTheme;
+    return MaterialApp(
+      title: 'eaTS',
+      debugShowCheckedModeBanner: false,
+      theme: theme.copyWith(
+        textTheme: theme.textTheme.apply(fontFamily: 'Plus Jakarta Sans'),
+        primaryTextTheme: theme.primaryTextTheme.apply(
+          fontFamily: 'Plus Jakarta Sans',
+        ),
+      ),
+      home: EatsAuthGate(redirectError: redirectError),
+    );
+  }
 }
 
 class EatsAuthGate extends StatefulWidget {
@@ -548,6 +555,7 @@ class _Account extends StatefulWidget {
 
 class _AccountState extends State<_Account> {
   EatsRole? stored, chosen;
+  String? profileName;
   bool busy = true, failed = false, mismatch = false, loginIntent = false;
   String? message;
 
@@ -571,7 +579,7 @@ class _AccountState extends State<_Account> {
           .firstOrNull;
       final row = await _client
           .from('profiles')
-          .select('role, google_role_pending')
+          .select('role, google_role_pending, full_name')
           .eq('id', widget.user.id)
           .single();
       final saved = row['google_role_pending'] == true
@@ -582,6 +590,7 @@ class _AccountState extends State<_Account> {
       setState(() {
         chosen = selected;
         stored = saved;
+        profileName = (row['full_name'] as String?)?.trim();
         mismatch = selected != null && saved != null && selected != saved;
         loginIntent = intent?.last == 'login';
       });
@@ -640,6 +649,18 @@ class _AccountState extends State<_Account> {
     if (busy)
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final accountRole = stored;
+    if (!failed && !mismatch && accountRole == EatsRole.pembeli) {
+      final googleName = widget.user.userMetadata?['given_name'] as String?;
+      return BuyerHomeScreen(
+        name: profileName?.isNotEmpty == true
+            ? profileName!
+            : (googleName ?? 'Pembeli'),
+        email: widget.user.email,
+        onSignOut: leave,
+        signOutError: message,
+        loadTenants: () => BuyerTenant.load(_client),
+      );
+    }
     return _Page(
       children: [
         const _Brand(),

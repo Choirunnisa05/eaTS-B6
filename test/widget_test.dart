@@ -1,30 +1,51 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:eats_auth/core/theme/app_theme.dart';
+import 'package:eats_auth/features/buyer/home/models/buyer_tenant.dart';
+import 'package:eats_auth/features/buyer/home/screens/buyer_home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:eats_b6/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Home Pembeli searches menus and filters open warung', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: BuyerHomeScreen(
+          name: 'Budi Pembeli',
+          onSignOut: () async {},
+          loadTenants: () async => const [
+            BuyerTenant(
+              id: '1',
+              name: 'Warung Bu Kris',
+              isOpen: true,
+              menus: [(name: 'Nasi Ayam', category: 'Nasi')],
+            ),
+            BuyerTenant(
+              id: '2',
+              name: 'Warung Pak Kumis',
+              isOpen: false,
+              menus: [(name: 'Mie Ayam', category: 'Mie')],
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Halo, Budi! 👋'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Mie Ayam');
+    await tester.pumpAndSettle();
+    expect(find.text('Warung Pak Kumis'), findsOneWidget);
+    expect(find.text('Warung Bu Kris'), findsNothing);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.text('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hanya warung yang buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada warung yang cocok.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
