@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../widgets/new_order_bottom_sheet.dart';
+import 'rejection_feedback_screen.dart';
 
 class CourierHomeScreen extends StatefulWidget {
   const CourierHomeScreen({super.key});
@@ -12,18 +14,61 @@ class CourierHomeScreen extends StatefulWidget {
 class _CourierHomeScreenState extends State<CourierHomeScreen> {
   bool isOnline = true;
 
+  // Menampilkan penawaran pesanan baru
+  Future<void> _showNewOrder() async {
+    // Penawaran hanya dapat diterima saat kurir online
+    if (!isOnline) return;
+
+    final result = await NewOrderBottomSheet.show(context);
+
+    if (!mounted) return;
+
+    switch (result) {
+      // PESANAN DITERIMA
+      case CourierOfferDecision.accepted:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pesanan berhasil diterima!')),
+        );
+        break;
+
+      // PESANAN DITOLAK
+      case CourierOfferDecision.rejected:
+        // Dialog alasan penolakan sudah ditampilkan
+        // melalui NewOrderBottomSheet.
+        // Selanjutnya, buka halaman feedback.
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const RejectionFeedbackScreen(),
+          ),
+        );
+        break;
+
+      // WAKTU PENAWARAN HABIS
+      case CourierOfferDecision.expired:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Waktu penawaran telah habis.')),
+        );
+        break;
+
+      case null:
+        return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
+      backgroundColor: AppColors.background,
+
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // HEADER
+              // HEADER KURIR
               Row(
                 children: [
                   const CircleAvatar(
@@ -42,6 +87,7 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Halo, Rizky! 👋', style: textTheme.titleLarge),
+
                         Text(
                           isOnline
                               ? 'Kamu sedang online'
@@ -52,6 +98,7 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                     ),
                   ),
 
+                  // ONLINE / OFFLINE TOGGLE
                   Switch(
                     value: isOnline,
                     onChanged: (value) {
@@ -65,7 +112,7 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
 
               const SizedBox(height: 20),
 
-              // STATUS KURIR
+              // STATUS KETERSEDIAAN KURIR
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(15),
@@ -84,7 +131,7 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
 
               const SizedBox(height: 25),
 
-              // STATISTIK
+              // STATISTIK HARI INI
               Text('Statistik Hari Ini', style: textTheme.titleMedium),
 
               const SizedBox(height: 12),
@@ -104,8 +151,24 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
               // PESANAN MASUK
               Text('Pesanan Masuk', style: textTheme.titleMedium),
 
+              const SizedBox(height: 12),
+
+              // TOMBOL SIMULASI PESANAN BARU
+              // Akan diganti dengan penawaran dari Supabase
+              // saat integrasi backend.
+              if (isOnline)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _showNewOrder,
+                    icon: const Icon(Icons.notifications_active),
+                    label: const Text('Simulasikan Pesanan Baru'),
+                  ),
+                ),
+
               const SizedBox(height: 15),
 
+              // EMPTY STATE PESANAN
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
