@@ -1,28 +1,11 @@
 import 'package:flutter/material.dart';
 
-const _navy = Color(0xFF1B2A6B);
-const _grey = Color(0xFFE3E5EC);
-const _red = Color(0xFFE5484D);
+import '../core/theme/app_colors.dart';
+import '../core/utils/formatters.dart';
+import '../core/widgets/app_card.dart';
 
-/// Format angka ke rupiah, contoh: 15000 -> Rp 15.000
-String _rupiah(num value) {
-  final s = value.toInt().toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-    buf.write(s[i]);
-  }
-  return 'Rp $buf';
-}
-
-BoxDecoration _cardDecoration() => BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFEDEEF3)),
-      boxShadow: const [
-        BoxShadow(color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 3)),
-      ],
-    );
+/// Warna teks gelap dan pil total di Figma. Belum ada di AppColors.
+const _ink = Color(0xFF0F1235);
 
 class OrderStatusScreen extends StatelessWidget {
   const OrderStatusScreen({super.key});
@@ -45,45 +28,66 @@ class OrderStatusScreen extends StatelessWidget {
   num get _subtotal => _items.fold<num>(
       0, (sum, i) => sum + (i['price'] as num) * (i['qty'] as int));
   num get _total => _subtotal + _deliveryFee;
-  int get _itemCount => _items.fold<int>(0, (sum, i) => sum + (i['qty'] as int));
+  int get _itemCount =>
+      _items.fold<int>(0, (sum, i) => sum + (i['qty'] as int));
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
       body: SafeArea(
         child: Center(
           // Dibatasi lebarnya supaya di Chrome tampil seperti layar HP.
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 430),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _Header(orderCode: _orderCode),
-                  const SizedBox(height: 20),
-                  const _OrderStepper(currentStep: _currentStep),
-                  const SizedBox(height: 24),
-                  const _EstimateCard(text: _estimasi),
-                  const SizedBox(height: 14),
-                  const _CourierCard(
-                    name: _courierName,
-                    plate: _courierPlate,
-                    rating: _courierRating,
+            child: Column(
+              children: [
+                // Bagian atas putih: judul + stepper.
+                Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: AppColors.surface,
+                    border: Border(
+                      bottom: BorderSide(color: AppColors.border),
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  const _DropPointCard(point: _dropPoint, note: _dropNote),
-                  const SizedBox(height: 14),
-                  _OrderDetailCard(
-                    items: _items,
-                    deliveryFee: _deliveryFee,
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                  child: const Column(
+                    children: [
+                      _Header(orderCode: _orderCode),
+                      SizedBox(height: 20),
+                      _OrderStepper(currentStep: _currentStep),
+                    ],
                   ),
-                  const SizedBox(height: 28),
-                  _CancelSection(canCancel: _currentStep == 0),
-                  const SizedBox(height: 12),
-                ],
-              ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                    child: Column(
+                      children: [
+                        const _EstimateCard(text: _estimasi),
+                        const SizedBox(height: 14),
+                        const _CourierCard(
+                          name: _courierName,
+                          plate: _courierPlate,
+                          rating: _courierRating,
+                        ),
+                        const SizedBox(height: 14),
+                        const _DropPointCard(
+                          point: _dropPoint,
+                          note: _dropNote,
+                        ),
+                        const SizedBox(height: 14),
+                        _OrderDetailCard(
+                          items: _items,
+                          deliveryFee: _deliveryFee,
+                        ),
+                        const SizedBox(height: 32),
+                        _CancelSection(canCancel: _currentStep == 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -110,17 +114,23 @@ class _Header extends StatelessWidget {
         Expanded(
           child: Text(
             'Pesanan #$orderCode',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            style: Theme.of(context)
+                .textTheme
+                .titleLarge
+                ?.copyWith(color: _ink, fontWeight: FontWeight.w800),
           ),
         ),
         Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFFF2F3F7),
-            borderRadius: BorderRadius.circular(14),
+          width: 44,
+          height: 44,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.background,
           ),
           child: IconButton(
-            icon: const Icon(Icons.share, color: _navy, size: 20),
-            onPressed: () {},
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.share, color: AppColors.primary, size: 20),
+            onPressed: () {}, // TODO: bagikan status pesanan
           ),
         ),
       ],
@@ -144,25 +154,31 @@ class _OrderStepper extends StatelessWidget {
     final done = i < currentStep;
     final active = i == currentStep;
     return Container(
-      width: 28,
-      height: 28,
+      width: 30,
+      height: 30,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: (done || active) ? _navy : _grey,
+        color: (done || active) ? AppColors.primary : AppColors.background,
       ),
       child: Center(
         child: done
-            ? const Icon(Icons.check, size: 16, color: Colors.white)
+            ? const Icon(Icons.check, size: 16, color: AppColors.textWhite)
             : Container(
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: active ? Colors.white : const Color(0xFFB0B4C3),
+                  color: active ? AppColors.textWhite : AppColors.border,
                 ),
               ),
       ),
     );
+  }
+
+  Color _labelColor(int i) {
+    if (i < currentStep) return _ink;
+    if (i == currentStep) return AppColors.primary;
+    return AppColors.textSecondary;
   }
 
   @override
@@ -179,32 +195,37 @@ class _OrderStepper extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Container(
-                      height: 2,
+                      height: 3,
                       color: isFirst
                           ? Colors.transparent
-                          : (i <= currentStep ? _navy : _grey),
+                          : (i <= currentStep
+                              ? AppColors.primary
+                              : AppColors.border),
                     ),
                   ),
                   _circle(i),
                   Expanded(
                     child: Container(
-                      height: 2,
+                      height: 3,
                       color: isLast
                           ? Colors.transparent
-                          : (i < currentStep ? _navy : _grey),
+                          : (i < currentStep
+                              ? AppColors.primary
+                              : AppColors.border),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 _labels[i],
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: i <= currentStep ? FontWeight.w600 : FontWeight.w400,
-                  color: i <= currentStep ? Colors.black : Colors.grey,
-                ),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      fontWeight:
+                          i <= currentStep ? FontWeight.w700 : FontWeight.w500,
+                      color: _labelColor(i),
+                    ),
               ),
             ],
           ),
@@ -221,45 +242,40 @@ class _EstimateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: _cardDecoration(),
+    final textTheme = Theme.of(context).textTheme;
+    return AppCard(
+      padding: const EdgeInsets.all(20),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'ESTIMASI TIBA',
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: textTheme.bodySmall?.copyWith(
                     letterSpacing: 0.8,
-                    color: Colors.grey,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   text,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: _navy,
-                  ),
+                  style: textTheme.headlineLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ],
             ),
           ),
           Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEEF1FB),
-              borderRadius: BorderRadius.circular(16),
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.lightBlue,
             ),
-            child: const Icon(Icons.hourglass_bottom, color: _navy),
+            child: const Icon(Icons.hourglass_bottom,
+                color: AppColors.primary, size: 24),
           ),
         ],
       ),
@@ -280,16 +296,16 @@ class _CourierCard extends StatelessWidget {
 
   Widget _roundButton(IconData icon) {
     return Container(
-      width: 40,
-      height: 40,
+      width: 46,
+      height: 46,
       margin: const EdgeInsets.only(left: 8),
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        color: Color(0xFFEEF1FB),
+        color: AppColors.background,
       ),
       child: IconButton(
         padding: EdgeInsets.zero,
-        icon: Icon(icon, size: 18, color: _navy),
+        icon: Icon(icon, size: 20, color: AppColors.primary),
         onPressed: () {}, // TODO: buka chat / telepon kurir
       ),
     );
@@ -297,28 +313,38 @@ class _CourierCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration(),
+    final textTheme = Theme.of(context).textTheme;
+    return AppCard(
       child: Row(
         children: [
           Stack(
             children: [
-              const CircleAvatar(
-                radius: 28,
-                backgroundColor: Color(0xFFE8EBF7),
-                child: Icon(Icons.person, size: 32, color: _navy),
+                            ClipOval(
+                child: Image.asset(
+                  'assets/images/rizky.png',
+                  width: 60,
+                  height: 60,
+                  fit: BoxFit.cover,
+                  // Kalau gambar gagal dimuat, tampilkan ikon orang.
+                  errorBuilder: (context, error, stackTrace) =>
+                      const CircleAvatar(
+                    radius: 30,
+                    backgroundColor: AppColors.lightBlue,
+                    child: Icon(Icons.person,
+                        size: 34, color: AppColors.primary),
+                  ),
+                ),
               ),
               Positioned(
                 right: 0,
                 bottom: 0,
                 child: Container(
-                  width: 14,
-                  height: 14,
+                  width: 16,
+                  height: 16,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF34C759),
+                    color: AppColors.success,
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
+                    border: Border.all(color: AppColors.surface, width: 2),
                   ),
                 ),
               ),
@@ -331,9 +357,10 @@ class _CourierCard extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                  style: textTheme.titleMedium?.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: _ink,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -341,24 +368,27 @@ class _CourierCard extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF2F3F7),
+                        color: AppColors.background,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         plate,
-                        style: const TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w600),
+                        style: textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.star, size: 14, color: Color(0xFFF5B400)),
+                    const Icon(Icons.star, size: 15, color: AppColors.warning),
                     const SizedBox(width: 2),
                     Text(
                       rating.toString(),
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w600),
+                      style: textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -381,52 +411,51 @@ class _DropPointCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFDF1F1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF6D5D5)),
-      ),
+    final textTheme = Theme.of(context).textTheme;
+    return AppCard(
+      color: AppColors.error.withValues(alpha: 0.06),
+      borderColor: AppColors.error.withValues(alpha: 0.2),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Color(0xFFFBE0E0),
+              color: AppColors.error.withValues(alpha: 0.12),
             ),
-            child: const Icon(Icons.my_location, color: _red, size: 22),
+            child:
+                const Icon(Icons.my_location, color: AppColors.error, size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'TITIK ANTAR',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                  style: textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
-                    color: _red,
+                    color: AppColors.error,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   point,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700),
+                  style: textTheme.titleMedium?.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: _ink,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '"$note"',
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: textTheme.bodyMedium?.copyWith(
                     fontStyle: FontStyle.italic,
-                    color: Colors.black54,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -451,16 +480,22 @@ class _OrderDetailCard extends StatefulWidget {
 class _OrderDetailCardState extends State<_OrderDetailCard> {
   bool _open = true;
 
-  Widget _row(String left, String right) {
+  Widget _row(BuildContext context, String left, String right) {
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(left, style: const TextStyle(fontSize: 13)),
+          Text(
+            left,
+            style: textTheme.bodyMedium
+                ?.copyWith(color: AppColors.textSecondary),
+          ),
           Text(
             right,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            style: textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w800, color: _ink),
           ),
         ],
       ),
@@ -469,9 +504,8 @@ class _OrderDetailCardState extends State<_OrderDetailCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration(),
+    final textTheme = Theme.of(context).textTheme;
+    return AppCard(
       child: Column(
         children: [
           InkWell(
@@ -479,38 +513,43 @@ class _OrderDetailCardState extends State<_OrderDetailCard> {
             child: Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF2F3F7),
-                    borderRadius: BorderRadius.circular(10),
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.receipt_long, size: 18),
+                  child: const Icon(Icons.receipt_long,
+                      size: 20, color: AppColors.textSecondary),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Lihat Detail Pesanan',
-                    style:
-                        TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    style: textTheme.titleMedium?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
+                    ),
                   ),
                 ),
                 Icon(
                   _open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                  color: Colors.grey,
+                  color: AppColors.textSecondary,
                 ),
               ],
             ),
           ),
           if (_open) ...[
-            const SizedBox(height: 6),
-            const Divider(),
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: AppColors.border),
             for (final item in widget.items)
               _row(
+                context,
                 '${item['qty']}x ${item['name']}',
-                _rupiah((item['price'] as num) * (item['qty'] as int)),
+                formatRupiah((item['price'] as num) * (item['qty'] as int)),
               ),
-            _row('Biaya Pengantaran', _rupiah(widget.deliveryFee)),
+            _row(context, 'Biaya Pengantaran', formatRupiah(widget.deliveryFee)),
           ],
         ],
       ),
@@ -525,41 +564,41 @@ class _CancelSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = canCancel ? _red : const Color(0xFFF1B8BA);
-    return Center(
-      child: Column(
-        children: [
-          InkWell(
-            onTap: canCancel ? () {} : null, // TODO: OrderService.updateStatus(..., 'Dibatalkan')
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.cancel, size: 18, color: color),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Batalkan Pesanan',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: color,
-                    ),
-                  ),
-                ],
-              ),
+    final color =
+        canCancel ? AppColors.error : AppColors.error.withValues(alpha: 0.4);
+    return Column(
+      children: [
+        InkWell(
+          // TODO: OrderService.updateStatus(orderId, 'Dibatalkan')
+          onTap: canCancel ? () {} : null,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cancel, size: 20, color: color),
+                const SizedBox(width: 8),
+                Text(
+                  'Batalkan Pesanan',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                      ),
+                ),
+              ],
             ),
           ),
-          if (!canCancel) ...[
-            const SizedBox(height: 4),
-            const Text(
-              'Pesanan tidak dapat dibatalkan karena penjual sedang menyiapkan pesananmu.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-          ],
+        ),
+        if (!canCancel) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Pesanan tidak dapat dibatalkan karena penjual sedang menyiapkan pesananmu.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -573,33 +612,35 @@ class _TotalPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      heightFactor: 1, // <-- perbaikan: tinggi hanya sebesar pil
+      heightFactor: 1, // tinggi hanya sebesar pil
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
         decoration: BoxDecoration(
-          color: _navy,
-          borderRadius: BorderRadius.circular(24),
+          color: _ink,
+          borderRadius: BorderRadius.circular(28),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Total: ${_rupiah(total)}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-              ),
+              'Total: ${formatRupiah(total)}',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textWhite,
+                    fontWeight: FontWeight.w800,
+                  ),
             ),
             Container(
               width: 1,
-              height: 14,
-              margin: const EdgeInsets.symmetric(horizontal: 12),
+              height: 16,
+              margin: const EdgeInsets.symmetric(horizontal: 14),
               color: Colors.white38,
             ),
             Text(
               '$itemCount Items',
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.white70),
             ),
           ],
         ),

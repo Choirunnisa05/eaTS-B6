@@ -1,19 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_colors.dart';
+import '../core/utils/formatters.dart';
+import '../core/widgets/app_card.dart';
+import '../core/widgets/buyer_bottom_nav.dart';
 import 'order_status_screen.dart';
-
-const _navy = Color(0xFF1B2A6B);
-
-/// Format angka ke rupiah, contoh: 25000 -> Rp 25.000
-String _rupiah(num value) {
-  final s = value.toInt().toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-    buf.write(s[i]);
-  }
-  return 'Rp $buf';
-}
+import '../core/widgets/dashed_divider.dart';
 
 enum _OrderState { diproses, selesai, dibatalkan }
 
@@ -133,31 +125,39 @@ class _OrderActivityScreenState extends State<OrderActivityScreen> {
     final history = _history;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 430),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _ActivityHeader(),
-                _FilterChips(
-                  labels: _filterLabels,
-                  selected: _filter,
-                  onSelected: (f) => setState(() => _filter = f),
+                // Bagian atas putih: judul + chip filter.
+                Container(
+                  width: double.infinity,
+                  color: AppColors.surface,
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _ActivityHeader(),
+                      _FilterChips(
+                        labels: _filterLabels,
+                        selected: _filter,
+                        onSelected: (f) => setState(() => _filter = f),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
                 Expanded(
                   child: (current.isEmpty && history.isEmpty)
-                      ? const Center(
+                      ? Center(
                           child: Text(
                             'Belum ada pesanan.',
-                            style: TextStyle(color: Colors.grey),
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         )
                       : ListView(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                           children: [
                             if (current.isNotEmpty) ...[
                               const _SectionLabel('PESANAN SAAT INI'),
@@ -183,8 +183,7 @@ class _OrderActivityScreenState extends State<OrderActivityScreen> {
           ),
         ),
       ),
-      // Navbar placeholder, nanti dipindah ke kerangka navigasi bersama.
-      bottomNavigationBar: const _BottomNav(),
+      bottomNavigationBar: const BuyerBottomNav(currentIndex: 1),
     );
   }
 }
@@ -196,25 +195,24 @@ class _ActivityHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 8, 12),
+      padding: const EdgeInsets.fromLTRB(20, 20, 8, 16),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
               'Aktivitas Pesanan',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: _navy,
-              ),
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.search, color: Colors.black54),
+            icon: const Icon(Icons.search, color: AppColors.textSecondary),
             onPressed: () {}, // TODO: pencarian pesanan
           ),
           IconButton(
-            icon: const Icon(Icons.more_vert, color: Colors.black54),
+            icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
             onPressed: () {},
           ),
         ],
@@ -249,22 +247,21 @@ class _FilterChips extends StatelessWidget {
                 onTap: () => onSelected(entry.key),
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                      const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                   decoration: BoxDecoration(
                     color: entry.key == selected
-                        ? _navy
-                        : const Color(0xFFEDEEF5),
-                    borderRadius: BorderRadius.circular(20),
+                        ? AppColors.primary
+                        : AppColors.background,
+                    borderRadius: BorderRadius.circular(30),
                   ),
                   child: Text(
                     entry.value,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: entry.key == selected
-                          ? Colors.white
-                          : Colors.black54,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: entry.key == selected
+                              ? AppColors.textWhite
+                              : AppColors.textSecondary,
+                        ),
                   ),
                 ),
               ),
@@ -282,19 +279,20 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      padding: const EdgeInsets.only(top: 8, bottom: 14),
       child: Text(
         text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: Colors.grey,
-        ),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
       ),
     );
   }
 }
+
+
 
 /// Badge status (DIPROSES / SELESAI / DIBATALKAN).
 class _StatusBadge extends StatelessWidget {
@@ -304,47 +302,44 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     late final String label;
-    late final Color bg;
-    late final Color fg;
+    late final Color color;
     switch (state) {
       case _OrderState.diproses:
         label = 'DIPROSES';
-        bg = const Color(0xFFFFF4D6);
-        fg = const Color(0xFFB7791F);
+        color = AppColors.warning;
       case _OrderState.selesai:
         label = 'SELESAI';
-        bg = const Color(0xFFE3F5E8);
-        fg = const Color(0xFF2E7D4F);
+        color = AppColors.success;
       case _OrderState.dibatalkan:
         label = 'DIBATALKAN';
-        bg = const Color(0xFFFDE8E8);
-        fg = const Color(0xFFD64545);
+        color = AppColors.error;
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w800,
-          letterSpacing: 0.4,
-          color: fg,
+          color: color,
         ),
       ),
     );
   }
 }
 
-/// Satu kartu pesanan. Tombol di bawah menyesuaikan status.
+/// Satu kartu pesanan. Isi dan tombol menyesuaikan status.
 class _OrderCard extends StatelessWidget {
   const _OrderCard({required this.order, required this.onDetail});
 
   final _OrderSummary order;
   final VoidCallback onDetail;
+
+  static const double _buttonHeight = 52;
 
   Widget _buttons() {
     switch (order.state) {
@@ -355,27 +350,28 @@ class _OrderCard extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: onDetail,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _navy,
-                  side: const BorderSide(color: _navy),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary, width: 1.5),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(_buttonHeight),
                 ),
-                child: const Text('Lihat Detail',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                child: const Text(
+                  'Lihat Detail',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Container(
-              width: 48,
-              height: 48,
+              width: _buttonHeight,
+              height: _buttonHeight,
               decoration: BoxDecoration(
-                color: _navy,
-                borderRadius: BorderRadius.circular(14),
+                color: AppColors.secondary,
+                borderRadius: BorderRadius.circular(18),
               ),
               child: IconButton(
                 icon: const Icon(Icons.chat_bubble,
-                    color: Colors.white, size: 20),
+                    color: AppColors.textWhite, size: 22),
                 onPressed: () {}, // TODO: chat dengan penjual / kurir
               ),
             ),
@@ -388,47 +384,47 @@ class _OrderCard extends StatelessWidget {
               child: TextButton(
                 onPressed: onDetail,
                 style: TextButton.styleFrom(
-                  foregroundColor: _navy,
-                  backgroundColor: const Color(0xFFEDEEF5),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  foregroundColor: AppColors.primary,
+                  backgroundColor: AppColors.lightBlue,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(_buttonHeight),
                 ),
-                child: const Text('Lihat Detail',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                child: const Text(
+                  'Lihat Detail',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: TextButton(
                 onPressed: () {}, // TODO: isi ulang keranjang dari pesanan ini
                 style: TextButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: _navy,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  foregroundColor: AppColors.textWhite,
+                  backgroundColor: AppColors.primary,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(_buttonHeight),
                 ),
-                child: const Text('Pesan Lagi',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                child: const Text(
+                  'Pesan Lagi',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
               ),
             ),
           ],
         );
       case _OrderState.dibatalkan:
-        return SizedBox(
-          width: double.infinity,
-          child: TextButton(
-            onPressed: null, // nonaktif
-            style: TextButton.styleFrom(
-              disabledForegroundColor: Colors.grey,
-              disabledBackgroundColor: const Color(0xFFF0F1F5),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            child: const Text('Lihat Detail',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+        return TextButton(
+          onPressed: null, // nonaktif
+          style: TextButton.styleFrom(
+            disabledForegroundColor: AppColors.textSecondary,
+            disabledBackgroundColor: AppColors.lightBlue,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(_buttonHeight),
+          ),
+          child: const Text(
+            'Lihat Detail',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
           ),
         );
     }
@@ -436,180 +432,89 @@ class _OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final isActive = order.state == _OrderState.diproses;
     final isCancelled = order.state == _OrderState.dibatalkan;
 
     final priceText = Text(
-      _rupiah(order.total),
-      style: TextStyle(
-        fontSize: 14,
+      formatRupiah(order.total),
+      style: textTheme.bodyMedium?.copyWith(
         fontWeight: FontWeight.w800,
-        color: isCancelled ? Colors.grey : Colors.black,
         decoration: isCancelled ? TextDecoration.lineThrough : null,
       ),
     );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFEDEEF3)),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0F000000), blurRadius: 10, offset: Offset(0, 3)),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
+    final itemsText = Text(
+      order.itemsText,
+      style: textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      // Pesanan dibatalkan ditampilkan lebih pudar.
+      child: Opacity(
+        opacity: isCancelled ? 0.6 : 1,
+        child: AppCard(
+          radius: 26,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEEF1FB),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.storefront, color: _navy),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      order.tenantName,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      order.date,
-                      style:
-                          const TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ),
-              _StatusBadge(order.state),
-            ],
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1),
-          ),
-          if (isActive)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(order.itemsText,
-                      style: const TextStyle(fontSize: 12)),
-                ),
-                const SizedBox(width: 8),
-                priceText,
-              ],
-            )
-          else
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
-                  Text(
-                    order.itemsText,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isCancelled ? Colors.grey : Colors.black87,
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: AppColors.lightBlue,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(Icons.storefront_rounded,
+                        color: AppColors.primary, size: 26),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          order.tenantName,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(order.date, style: textTheme.bodySmall),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  priceText,
+                  _StatusBadge(order.state),
                 ],
               ),
-            ),
-          const SizedBox(height: 14),
-          _buttons(),
-        ],
-      ),
-    );
-  }
-}
-
-/// Navbar bawah: ikon terisi, tab aktif ditandai warna, label tebal, dan garis.
-class _BottomNav extends StatelessWidget {
-  const _BottomNav();
-
-  static const _active = 1; // 0 Jelajahi, 1 Aktivitas, 2 Promo, 3 Akun
-  static const _items = [
-    (Icons.home_rounded, 'Jelajahi'),
-    (Icons.receipt_long_rounded, 'Aktivitas'),
-    (Icons.confirmation_number_rounded, 'Promo'),
-    (Icons.person_rounded, 'Akun'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      elevation: 8,
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
-              child: Row(
-                children: [
-                  for (var i = 0; i < _items.length; i++)
-                    Expanded(
-                      child: InkWell(
-                        onTap: () {}, // TODO: pindah tab lewat kerangka bersama
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _items[i].$1,
-                              size: 26,
-                              color: i == _active
-                                  ? _navy
-                                  : const Color(0xFFB8BCC9),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _items[i].$2,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: i == _active
-                                    ? FontWeight.w800
-                                    : FontWeight.w500,
-                                color: i == _active
-                                    ? _navy
-                                    : const Color(0xFFB8BCC9),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Container(
-                              width: 22,
-                              height: 3,
-                              decoration: BoxDecoration(
-                                color: i == _active
-                                    ? _navy
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+              const SizedBox(height: 16),
+              if (isActive) ...[
+                const DashedDivider(),
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: itemsText),
+                    const SizedBox(width: 12),
+                    priceText,
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const DashedDivider(),
+              ] else ...[
+                const SizedBox(height: 8),
+                itemsText,
+                const SizedBox(height: 4),
+                priceText,
+              ],
+              const SizedBox(height: 20),
+              _buttons(),
+            ],
           ),
         ),
       ),
