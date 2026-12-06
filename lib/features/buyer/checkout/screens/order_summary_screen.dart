@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../cart/providers/cart_provider.dart';
 import 'delivery_point_screen.dart';
@@ -28,6 +29,10 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
   static const Color green = Color(0xFF22A85A);
 
   late DeliverySelection _delivery;
+
+  bool _isSubmitting = false;
+
+  final SupabaseClient _supabase = Supabase.instance.client;
 
   @override
   void initState() {
@@ -64,6 +69,8 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
   }
 
   Future<void> _changeDelivery() async {
+    if (_isSubmitting) return;
+
     final result = await Navigator.push<DeliverySelection>(
       context,
       MaterialPageRoute(
@@ -78,10 +85,13 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     });
   }
 
-  void _confirmOrder() {
-    final cart = context.read<CartProvider>();
+  Future<void> _confirmOrder() async {
+    if (_isSubmitting) return;
 
-    if (cart.items.isEmpty) {
+    final cart = context.read<CartProvider>();
+    final items = cart.items;
+
+    if (items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Keranjang pesanan masih kosong.'),
@@ -90,14 +100,167 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Tampilan konfirmasi selesai. '
-          'Penyimpanan pesanan akan dihubungkan selanjutnya.',
+    // Pastikan buyer sudah login.
+    final user = _supabase.auth.currentUser;
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Silakan login terlebih dahulu untuk membuat pesanan.',
+          ),
         ),
-      ),
-    );
+      );
+      return;
+    }
+
+    // Satu pesanan hanya boleh berasal dari satu warung.
+    final tenantIds = items
+        .map((item) => item.tenantId)
+        .toSet();
+
+    if (tenantIds.length != 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Keranjang hanya dapat berisi menu dari satu warung.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final tenantId = tenantIds.first;
+
+    // Siapkan alamat pengantaran.
+    final deliveryAddress =
+        _delivery.locationAddress.trim().isEmpty
+            ? _delivery.locationName
+            : '${_delivery.locationName}, '
+                '${_delivery.locationAddress}';
+
+    // Siapkan rincian menu untuk dikirim ke RPC.
+    final orderItems = items.map((item) {
+      return {
+        'menu_id': item.menuId,
+        'quantity': item.quantity,
+      };
+    }).toList();
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      await _supabase.rpc(
+        'create_order_with_items',
+        params: {
+          'p_tenant_id': tenantId,
+          'p_delivery_address': deliveryAddress,
+          'p_delivery_notes': _delivery.additionalNote,
+          'p_delivery_latitude': _delivery.latitude,
+          'p_delivery_longitude': _delivery.longitude,
+          'p_delivery_fee': 0,
+          'p_items': orderItems,
+        },
+      );
+
+      // Pesanan berhasil tersimpan.
+      // Keranjang hanya dikosongkan setelah RPC berhasil.
+      cart.clearCart();
+
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.check_circle,
+                  color: green,
+                  size: 55,
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Pesanan Berhasil!',
+                  style: TextStyle(
+                    color: navy,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Pesananmu berhasil disimpan. '
+                  'Silakan tunggu konfirmasi dari warung.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: secondaryText,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: navy,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                    ),
+                    child: const Text('Selesai'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      if (!mounted) return;
+
+      // Kembali ke halaman sebelumnya setelah konfirmasi.
+      Navigator.pop(context);
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Gagal menyimpan pesanan: ${error.message}',
+          ),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Terjadi kesalahan: $error',
+          ),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 
   @override
@@ -255,7 +418,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                 ),
               ),
               TextButton(
-                onPressed: _changeDelivery,
+                onPressed: _isSubmitting ? null : _changeDelivery,
                 style: TextButton.styleFrom(
                   foregroundColor: navy,
                   padding: EdgeInsets.zero,
@@ -539,7 +702,9 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
               width: double.infinity,
               height: 46,
               child: ElevatedButton(
-                onPressed: isCartEmpty ? null : _confirmOrder,
+                onPressed: isCartEmpty || _isSubmitting
+                    ? null
+                    : _confirmOrder,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: navy,
                   foregroundColor: Colors.white,
@@ -549,23 +714,32 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Pesan Sekarang',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Pesan Sekarang',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Icon(
+                            Icons.send,
+                            size: 16,
+                          ),
+                        ],
                       ),
-                    ),
-                    SizedBox(width: 8),
-                    Icon(
-                      Icons.send,
-                      size: 16,
-                    ),
-                  ],
-                ),
               ),
             ),
           ],
