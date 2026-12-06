@@ -3,23 +3,63 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../models/courier_order.dart';
 import 'rejection_confirmation_dialog.dart';
 
 // Keputusan kurir terhadap penawaran pesanan
 enum CourierOfferDecision { accepted, rejected, expired }
 
 class NewOrderBottomSheet extends StatefulWidget {
-  const NewOrderBottomSheet({super.key});
+  final CourierOrder order;
+  final bool isSimulation;
 
-  // Menampilkan Bottom Sheet dari CourierHomeScreen
-  static Future<CourierOfferDecision?> show(BuildContext context) {
+  const NewOrderBottomSheet({
+    super.key,
+    required this.order,
+    this.isSimulation = false,
+  });
+
+  // Data contoh untuk mempertahankan simulasi sebelumnya
+  static const CourierOrder sampleOrder = CourierOrder(
+    id: 'simulation-order-001',
+    status: 'confirmed',
+    tenantName: 'Warung Bu Sari',
+    pickupAddress: 'Kantin Pusat ITS',
+    deliveryAddress: 'Gedung Informatika ITS',
+    deliveryFee: 5000,
+    totalAmount: 35000,
+    items: [
+      CourierOrderItem(
+        menuName: 'Nasi Goreng Ayam',
+        quantity: 1,
+        unitPrice: 25000,
+        lineTotal: 25000,
+      ),
+      CourierOrderItem(
+        menuName: 'Es Teh Manis',
+        quantity: 1,
+        unitPrice: 5000,
+        lineTotal: 5000,
+      ),
+    ],
+  );
+
+  // Menampilkan Bottom Sheet.
+  // Jika order tidak diberikan, gunakan data simulasi.
+  static Future<CourierOfferDecision?> show(
+    BuildContext context, {
+    CourierOrder? order,
+  }) {
     return showModalBottomSheet<CourierOfferDecision>(
       context: context,
       isScrollControlled: true,
       isDismissible: false,
       enableDrag: false,
       backgroundColor: Colors.transparent,
-      builder: (_) => const NewOrderBottomSheet(),
+      builder: (_) => NewOrderBottomSheet(
+        order: order ?? sampleOrder,
+        isSimulation: order == null,
+      ),
     );
   }
 
@@ -33,6 +73,15 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
   int remainingSeconds = initialSeconds;
   Timer? _countdownTimer;
   bool _isFinishing = false;
+
+  String _formatRupiah(int value) {
+    final formatted = value.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => '.',
+    );
+
+    return 'Rp$formatted';
+  }
 
   @override
   void initState() {
@@ -80,7 +129,7 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
   Future<void> _rejectOrder() async {
     if (_isFinishing) return;
 
-    // Countdown dijeda saat dialog terbuka
+    // Jeda countdown selama dialog terbuka
     _countdownTimer?.cancel();
 
     final reason = await RejectionConfirmationDialog.show(context);
@@ -88,15 +137,13 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
     if (!mounted || _isFinishing) return;
 
     if (reason == null) {
-      // Kurir memilih Batal
-      // Kembali ke Bottom Sheet dan lanjutkan countdown
+      // Kurir membatalkan penolakan
       _startCountdown();
       return;
     }
 
-    // Kurir mengonfirmasi penolakan.
-    // Alasan sudah divalidasi oleh dialog,
-    // tetapi belum disimpan ke Supabase.
+    // Alasan telah divalidasi oleh dialog.
+    // Belum disimpan ke database.
     _finish(CourierOfferDecision.rejected);
   }
 
@@ -109,6 +156,7 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final order = widget.order;
 
     return SafeArea(
       top: false,
@@ -152,11 +200,11 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
                               '🔔 Pesanan Baru!',
                               style: textTheme.titleLarge,
                             ),
-
                             const SizedBox(height: 4),
-
                             Text(
-                              'Ambil segera sebelum waktu habis',
+                              widget.isSimulation
+                                  ? 'Simulasi penawaran pesanan'
+                                  : 'Ambil segera sebelum waktu habis',
                               style: textTheme.bodySmall,
                             ),
                           ],
@@ -179,7 +227,6 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
                                 ),
                               ),
                             ),
-
                             Text(
                               '${remainingSeconds}s',
                               style: textTheme.titleMedium,
@@ -208,7 +255,7 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
                         _locationRow(
                           context,
                           label: 'RESTO / KANTIN',
-                          value: 'Warung Bu Sari — Kantin Pusat ITS',
+                          value: '${order.tenantName} — ${order.pickupAddress}',
                           icon: Icons.storefront,
                           color: AppColors.primary,
                         ),
@@ -219,7 +266,7 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
                         _locationRow(
                           context,
                           label: 'TUJUAN ANTAR',
-                          value: 'Gedung Informatika ITS',
+                          value: order.deliveryAddress,
                           icon: Icons.location_on,
                           color: AppColors.success,
                         ),
@@ -233,15 +280,39 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
 
                         const SizedBox(height: 6),
 
-                        Text(
-                          'Nasi Goreng Ayam, Es Teh Manis',
-                          style: textTheme.bodyMedium,
-                        ),
+                        if (order.items.isEmpty)
+                          Text(
+                            'Detail makanan belum tersedia.',
+                            style: textTheme.bodyMedium,
+                          )
+                        else
+                          ...order.items.map(
+                            (item) => Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${item.quantity}x ${item.menuName}',
+                                      style: textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _formatRupiah(item.lineTotal),
+                                    style: textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
 
                         const SizedBox(height: 18),
 
                         // JARAK DAN ONGKOS KIRIM
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
                               child: Column(
@@ -251,16 +322,18 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
                                     'JARAK & ESTIMASI',
                                     style: textTheme.bodySmall,
                                   ),
-
                                   const SizedBox(height: 4),
-
                                   Text(
-                                    '±350 m · ±5 menit',
+                                    widget.isSimulation
+                                        ? '±350 m · ±5 menit (simulasi)'
+                                        : 'Belum tersedia',
                                     style: textTheme.bodyMedium,
                                   ),
                                 ],
                               ),
                             ),
+
+                            const SizedBox(width: 12),
 
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
@@ -269,11 +342,9 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
                                   'ONGKOS KIRIM',
                                   style: textTheme.bodySmall,
                                 ),
-
                                 const SizedBox(height: 4),
-
                                 Text(
-                                  'Rp5.000',
+                                  _formatRupiah(order.deliveryFee),
                                   style: textTheme.titleMedium?.copyWith(
                                     color: AppColors.success,
                                     fontWeight: FontWeight.bold,
@@ -296,9 +367,7 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
                     child: ElevatedButton(
                       onPressed: _isFinishing
                           ? null
-                          : () {
-                              _finish(CourierOfferDecision.accepted);
-                            },
+                          : () => _finish(CourierOfferDecision.accepted),
                       child: const Text('Terima Pesanan'),
                     ),
                   ),
