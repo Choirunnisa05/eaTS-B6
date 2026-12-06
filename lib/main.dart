@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 
 import 'features/buyer/cart/providers/cart_provider.dart';
 import 'features/buyer/checkout/providers/checkout_provider.dart';
+import 'features/seller/screens/seller_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -87,6 +88,16 @@ class MainScreen extends StatelessWidget {
                 const Text(
                   'Aplikasi pemesanan makanan untuk mahasiswa ITS.',
                   textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                // Sementara, sampai alur login per role selesai.
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SellerGate()),
+                  ),
+                  icon: const Icon(Icons.storefront_outlined),
+                  label: const Text('Masuk sebagai Penjual'),
                 ),
               ],
             ),
