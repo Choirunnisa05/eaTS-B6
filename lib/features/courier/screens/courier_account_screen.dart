@@ -56,6 +56,13 @@ class CourierAccountScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final initials = courierName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part.characters.first.toUpperCase())
+        .join();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -82,11 +89,11 @@ class CourierAccountScreen extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white54, width: 2),
                     ),
-                    child: const CircleAvatar(
+                    child: CircleAvatar(
                       backgroundColor: AppColors.lightBlue,
                       child: Text(
-                        'RH',
-                        style: TextStyle(
+                        initials,
+                        style: const TextStyle(
                           color: AppColors.primary,
                           fontSize: 24,
                           fontWeight: FontWeight.bold,

@@ -8,9 +8,16 @@ import 'courier_activity_screen.dart';
 import 'rejection_feedback_screen.dart';
 
 class CourierHomeScreen extends StatefulWidget {
-  final VoidCallback? onSignOut;
+  const CourierHomeScreen({
+    super.key,
+    this.courierName = 'Kurir',
+    this.onSignOut,
+    this.signOutError,
+  });
 
-  const CourierHomeScreen({super.key, this.onSignOut});
+  final String courierName;
+  final VoidCallback? onSignOut;
+  final String? signOutError;
 
   @override
   State<CourierHomeScreen> createState() => _CourierHomeScreenState();
@@ -92,7 +99,11 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
         children: [
           _buildHomeContent(),
           const CourierActivityScreen(),
-          CourierAccountScreen(isOnline: isOnline, onSignOut: widget.onSignOut),
+          CourierAccountScreen(
+            courierName: widget.courierName,
+            isOnline: isOnline,
+            onSignOut: widget.onSignOut,
+          ),
         ],
       ),
 
@@ -151,7 +162,10 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Halo, Rizky! 👋', style: textTheme.titleLarge),
+                      Text(
+                        'Halo, ${widget.courierName}! 👋',
+                        style: textTheme.titleLarge,
+                      ),
 
                       Text(
                         isOnline ? 'Kamu sedang online' : 'Kamu sedang offline',
@@ -172,6 +186,14 @@ class _CourierHomeScreenState extends State<CourierHomeScreen> {
                 ),
               ],
             ),
+
+            if (widget.signOutError case final error?) ...[
+              const SizedBox(height: 12),
+              Text(
+                error,
+                style: textTheme.bodySmall?.copyWith(color: AppColors.error),
+              ),
+            ],
 
             const SizedBox(height: 20),
 
