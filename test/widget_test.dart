@@ -1,6 +1,6 @@
-import 'package:eats_auth/core/theme/app_theme.dart';
-import 'package:eats_auth/features/buyer/home/models/buyer_tenant.dart';
-import 'package:eats_auth/features/buyer/home/screens/buyer_home_screen.dart';
+import 'package:eats_b6/core/theme/app_theme.dart';
+import 'package:eats_b6/features/buyer/home/models/buyer_tenant.dart';
+import 'package:eats_b6/features/buyer/home/screens/buyer_home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
