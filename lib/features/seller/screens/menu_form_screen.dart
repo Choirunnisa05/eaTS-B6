@@ -31,6 +31,7 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _descriptionController;
   late final TextEditingController _priceController;
+  late final TextEditingController _prepTimeController;
 
   // Ephemeral state: cukup disimpan di halaman ini (materi Week 4).
   late int _stock;
@@ -55,6 +56,7 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
     _nameController = TextEditingController(text: menu?.name ?? '');
     _descriptionController = TextEditingController(text: menu?.description ?? '');
     _priceController = TextEditingController(text: menu == null ? '' : '${menu.price}');
+    _prepTimeController = TextEditingController(text: '${menu?.preparationTime ?? 10}');
     _stock = menu?.stock ?? 0;
     _isAvailable = menu?.isAvailable ?? true;
     _category = (menu?.category.isNotEmpty ?? false) ? menu!.category : null;
@@ -65,6 +67,7 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
     _nameController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
+    _prepTimeController.dispose();
     super.dispose();
   }
 
@@ -82,6 +85,7 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
       name: _nameController.text.trim(),
       description: _descriptionController.text.trim(),
       price: int.parse(_priceController.text),
+      preparationTime: int.parse(_prepTimeController.text),
       category: _category ?? '',
       stock: _stock,
       isAvailable: _isAvailable,
@@ -253,6 +257,24 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+                  _Labeled(
+                    label: 'Waktu Persiapan',
+                    child: TextFormField(
+                      controller: _prepTimeController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        suffixText: 'menit',
+                        helperText: 'Perkiraan lama menyiapkan satu porsi',
+                      ),
+                      validator: (v) {
+                        final menit = int.tryParse(v ?? '');
+                        if (menit == null || menit <= 0) return 'Isi waktu persiapan';
+                        return null;
+                      },
+                    ),
                   ),
                   const SizedBox(height: 24),
                   _StockCard(stock: _stock, onChanged: _setStock),

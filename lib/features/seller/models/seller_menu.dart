@@ -2,7 +2,7 @@
 ///
 /// Kolom mengikuti tabel `menus` di Supabase:
 /// id, tenant_id, name, description, category, price, stock, image_url,
-/// is_available, created_at.
+/// is_available, created_at, preparation_time.
 class SellerMenu {
   final String id;
   final String tenantId;
@@ -18,6 +18,10 @@ class SellerMenu {
   /// Toggle "Tampilkan Menu". Kalau false, menu disembunyikan dari pembeli.
   final bool isAvailable;
 
+  /// Lama menyiapkan menu dalam menit (kolom `preparation_time`, wajib diisi).
+  /// Dipakai untuk menghitung estimasi waktu pesanan.
+  final int preparationTime;
+
   const SellerMenu({
     required this.id,
     required this.tenantId,
@@ -28,6 +32,7 @@ class SellerMenu {
     this.stock = 0,
     this.imageUrl,
     this.isAvailable = true,
+    this.preparationTime = 10,
   });
 
   /// Menu baru yang belum disimpan (dipakai halaman Tambah Menu).
@@ -47,6 +52,7 @@ class SellerMenu {
       stock: ((map['stock'] as num?) ?? 0).toInt(),
       imageUrl: map['image_url'] as String?,
       isAvailable: map['is_available'] as bool? ?? true,
+      preparationTime: ((map['preparation_time'] as num?) ?? 10).toInt(),
     );
   }
 
@@ -61,6 +67,7 @@ class SellerMenu {
       'stock': stock,
       'image_url': imageUrl,
       'is_available': isAvailable,
+      'preparation_time': preparationTime,
     };
   }
 
@@ -74,6 +81,7 @@ class SellerMenu {
     int? stock,
     String? imageUrl,
     bool? isAvailable,
+    int? preparationTime,
   }) {
     return SellerMenu(
       id: id ?? this.id,
@@ -85,6 +93,7 @@ class SellerMenu {
       stock: stock ?? this.stock,
       imageUrl: imageUrl ?? this.imageUrl,
       isAvailable: isAvailable ?? this.isAvailable,
+      preparationTime: preparationTime ?? this.preparationTime,
     );
   }
 }

@@ -10,9 +10,14 @@ import '../models/seller_tenant.dart';
 /// Disimpan di satu tempat supaya halaman Pesanan, Outlet, dan Edit Menu
 /// selalu menampilkan data yang sama (materi Week 4: Provider).
 class SellerProvider extends ChangeNotifier {
-  SellerProvider(this._repository);
+  SellerProvider(this._repository, {this.restoreStockOnReject = true});
 
   final SellerRepository _repository;
+
+  /// Kembalikan stok menu saat pesanan ditolak.
+  /// Set false kalau function database `create_order_with_items` ternyata
+  /// tidak mengurangi stok saat pesanan dibuat (supaya stok tidak bertambah).
+  final bool restoreStockOnReject;
 
   SellerTenant? _tenant;
   List<SellerMenu> _menus = const [];
@@ -152,6 +157,7 @@ class SellerProvider extends ChangeNotifier {
   /// dibuat sebagai trigger/function di database supaya tidak dobel.
   Future<void> rejectOrder(SellerOrder order) async {
     await _setOrderStatus(order, OrderStatus.dibatalkan);
+    if (!restoreStockOnReject) return;
     for (final item in order.items) {
       final menu = item.menuId == null ? null : menuById(item.menuId!);
       if (menu == null) continue;

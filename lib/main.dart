@@ -1,35 +1,23 @@
+
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
-import 'features/seller/data/seller_repository.dart';
-import 'features/seller/providers/seller_provider.dart';
-import 'features/seller/screens/seller_home_screen.dart';
+
+import 'features/buyer/cart/providers/cart_provider.dart';
+import 'features/buyer/checkout/providers/checkout_provider.dart';
+import 'features/seller/screens/seller_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Supabase
   await Supabase.initialize(
     url: 'https://xteigclclzjfprfnylml.supabase.co',
     publishableKey: 'sb_publishable_a6j8H21KEZ3CV8vBhhZIKw_dpBNQeWL',
   );
 
-  runApp(
-    // Provider dipasang di atas MaterialApp supaya bisa dibaca semua halaman,
-    // termasuk halaman yang dibuka dengan Navigator.push (Edit Menu).
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider(
-          // Sementara memakai data contoh. Nanti ganti dengan repository
-          // Supabase tanpa perlu mengubah screen.
-          create: (_) => SellerProvider(DummySellerRepository())..load(),
-        ),
-      ],
-      child: const MyApp(),
-    ),
-  );
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -37,16 +25,85 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'eaTS',
-      debugShowCheckedModeBanner: false,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => CartProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => CheckoutProvider(),
+        ),
+      ],
+      child: MaterialApp(
+        title: 'eaTS',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        home: const MainScreen(),
+      ),
+    );
+  }
+}
 
-      // Global Theme eaTS
-      theme: AppTheme.lightTheme,
+class MainScreen extends StatelessWidget {
+  const MainScreen({super.key});
 
-      // Sementara: langsung buka halaman Penjual.
-      // Nanti diarahkan dari alur login sesuai role pengguna.
-      home: const SellerHomeScreen(),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.restaurant_rounded,
+                  size: 72,
+                  color: Color(0xFF1B207A),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'eaTS',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1B207A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Jajan Cepat, Kuliah Tepat!',
+                  style: TextStyle(fontSize: 15),
+                ),
+                const SizedBox(height: 32),
+                const Text(
+                  'Selamat datang di eaTS',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Aplikasi pemesanan makanan untuk mahasiswa ITS.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                // Sementara, sampai alur login per role selesai.
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SellerGate()),
+                  ),
+                  icon: const Icon(Icons.storefront_outlined),
+                  label: const Text('Masuk sebagai Penjual'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -41,12 +41,46 @@ void main() {
       });
       expect(menu.price, 3000);
       expect(menu.description, '');
+      expect(menu.preparationTime, 10);
       expect(menu.toMap()['tenant_id'], 't1');
+      expect(menu.toMap()['preparation_time'], 10);
+    });
+
+    test('SellerMenu membaca preparation_time', () {
+      final menu = SellerMenu.fromMap({
+        'id': 'm2',
+        'tenant_id': 't1',
+        'name': 'Nasi Ayam Geprek',
+        'price': 18000,
+        'preparation_time': 15,
+      });
+      expect(menu.preparationTime, 15);
     });
 
     test('OrderStatus.fromDb mengenali teks status', () {
       expect(OrderStatus.fromDb('Diproses Penjual'), OrderStatus.diproses);
+      expect(OrderStatus.fromDb('pesanan masuk'), OrderStatus.masuk);
+      expect(OrderStatus.fromDb('pending'), OrderStatus.masuk);
+      expect(OrderStatus.fromDb('cancelled'), OrderStatus.dibatalkan);
       expect(OrderStatus.fromDb('tidak dikenal'), OrderStatus.masuk);
+    });
+
+    test('SellerOrder.fromMap membaca nama pembeli dari profiles', () {
+      final order = SellerOrder.fromMap({
+        'id': 'abcdef123',
+        'buyer_id': 'b1',
+        'tenant_id': 't1',
+        'status': 'Pesanan Masuk',
+        'total_amount': 42000,
+        'created_at': '2026-12-06T01:32:00Z',
+        'profiles': {'full_name': 'Andi Pratama'},
+        'order_items': [
+          {'id': 'i1', 'menu_id': 'm1', 'menu_name': 'Es Teh', 'unit_price': 3000, 'quantity': 2},
+        ],
+      });
+      expect(order.buyerName, 'Andi Pratama');
+      expect(order.displayCode, '#ORD-ABCDEF');
+      expect(order.items.single.lineTotal, 6000);
     });
   });
 
@@ -75,6 +109,21 @@ void main() {
       await provider.acceptOrder(order);
       expect(provider.countFor(SellerOrderTab.masuk), 2);
       expect(provider.ordersFor(SellerOrderTab.diproses).any((o) => o.id == order.id), isTrue);
+    });
+
+    test('tolak pesanan tanpa mengembalikan stok jika dimatikan', () async {
+      final provider = SellerProvider(
+        DummySellerRepository(delay: Duration.zero),
+        restoreStockOnReject: false,
+      );
+      await provider.load();
+      final order = provider.ordersFor(SellerOrderTab.masuk).first;
+      final item = order.items.firstWhere((i) => i.menuId != null);
+      final stokAwal = provider.menuById(item.menuId!)!.stock;
+
+      await provider.rejectOrder(order);
+
+      expect(provider.menuById(item.menuId!)!.stock, stokAwal);
     });
 
     test('tolak pesanan mengembalikan stok menu', () async {
@@ -107,7 +156,7 @@ void main() {
 
   testWidgets('Halaman penjual tampil dan bisa pindah ke tab Outlet', (tester) async {
     final provider = buatProvider();
-    await provider.load();
+    await tester.runAsync(provider.load);
 
     await tester.pumpWidget(
       ChangeNotifierProvider.value(

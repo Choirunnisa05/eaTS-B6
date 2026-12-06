@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/theme/app_colors.dart';
 
@@ -18,6 +19,7 @@ class SellerAccountTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final email = _emailSaatIni();
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -41,10 +43,33 @@ class SellerAccountTab extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: textTheme.bodySmall,
               ),
+              if (email != null) ...[
+                const SizedBox(height: 24),
+                Text('Masuk sebagai $email', style: textTheme.bodyMedium),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Supabase.instance.client.auth.signOut(),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Keluar'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    side: const BorderSide(color: AppColors.error),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// Email akun yang sedang login (null saat memakai data contoh).
+  String? _emailSaatIni() {
+    try {
+      return Supabase.instance.client.auth.currentUser?.email;
+    } catch (_) {
+      return null; // Supabase belum diinisialisasi (misalnya saat test).
+    }
   }
 }

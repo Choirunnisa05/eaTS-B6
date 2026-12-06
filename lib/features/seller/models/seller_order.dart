@@ -19,11 +19,24 @@ enum OrderStatus {
   /// Teks yang tampil di label status pada kartu pesanan.
   final String label;
 
+  /// Membaca teks dari kolom `orders.status`. Huruf besar/kecil diabaikan,
+  /// dan beberapa istilah bahasa Inggris ikut dikenali untuk berjaga-jaga
+  /// kalau default di database memakai istilah lain.
   static OrderStatus fromDb(String? value) {
-    return OrderStatus.values.firstWhere(
-      (status) => status.dbValue == value,
-      orElse: () => OrderStatus.masuk,
-    );
+    final v = (value ?? '').trim().toLowerCase();
+    for (final status in OrderStatus.values) {
+      if (status.dbValue.toLowerCase() == v) return status;
+    }
+    return switch (v) {
+      'pending' || 'new' || 'menunggu' || 'baru' => OrderStatus.masuk,
+      'processing' || 'diproses' || 'accepted' => OrderStatus.diproses,
+      'ready' || 'siap diambil' => OrderStatus.siap,
+      'picked_up' || 'delivering' || 'on_delivery' => OrderStatus.dijemput,
+      'arrived' => OrderStatus.tiba,
+      'completed' || 'done' || 'delivered' => OrderStatus.selesai,
+      'cancelled' || 'canceled' || 'rejected' || 'ditolak' => OrderStatus.dibatalkan,
+      _ => OrderStatus.masuk,
+    };
   }
 }
 

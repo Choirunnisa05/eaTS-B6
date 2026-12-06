@@ -221,7 +221,8 @@ class DummySellerRepository implements SellerRepository {
     ];
   }
 
-  Future<void> _wait() => Future<void>.delayed(delay);
+  Future<void> _wait() =>
+      delay == Duration.zero ? Future<void>.value() : Future<void>.delayed(delay);
 
   @override
   Future<SellerTenant?> fetchMyTenant() async {

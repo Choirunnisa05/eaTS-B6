@@ -18,7 +18,14 @@ class OutletScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final result = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => MenuFormScreen(menu: menu)),
+      MaterialPageRoute(
+        // Halaman baru berada di luar SellerHomeScreen, jadi provider yang
+        // sama diteruskan dengan ChangeNotifierProvider.value.
+        builder: (_) => ChangeNotifierProvider.value(
+          value: context.read<SellerProvider>(),
+          child: MenuFormScreen(menu: menu),
+        ),
+      ),
     );
     if (result != null) {
       messenger
