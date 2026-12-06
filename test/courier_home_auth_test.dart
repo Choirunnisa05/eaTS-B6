@@ -18,10 +18,18 @@ void main() {
     await tester.tap(find.text('Akun'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Keluar'));
+    expect(find.text('Dina'), findsOneWidget);
+    final signOutTile = find.text('Keluar');
+    await tester.ensureVisible(signOutTile);
+    await tester.tap(signOutTile);
+    await tester.pumpAndSettle();
+
+    expect(signOutCount, 0);
+    final dialog = find.byType(AlertDialog);
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Keluar')));
     await tester.pumpAndSettle();
 
     expect(signOutCount, 1);
-    expect(find.text('Keluar'), findsNothing);
+    expect(dialog, findsNothing);
   });
 }
