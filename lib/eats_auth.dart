@@ -9,6 +9,7 @@ import 'core/theme/app_theme.dart';
 import 'features/buyer/home/models/buyer_tenant.dart';
 import 'features/buyer/home/screens/buyer_home_screen.dart';
 import 'features/courier/screens/courier_home_screen.dart';
+import 'features/seller/screens/seller_gate.dart';
 
 const navy = Color(0xff1b237f);
 const ink = Color(0xff121d59);
@@ -668,6 +669,9 @@ class _AccountState extends State<_Account> {
         onSignOut: leave,
         signOutError: message,
       );
+    }
+    if (!failed && !mismatch && accountRole == EatsRole.penjual) {
+      return const SellerGate();
     }
     return _Page(
       children: [
