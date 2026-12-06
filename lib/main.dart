@@ -1,86 +1,94 @@
+
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
-import 'screens/connection_test_screen.dart';
-import 'screens/order_status_screen.dart';
-import 'screens/order_activity_screen.dart';
-import 'screens/order_arrived_screen.dart';
 
+import 'features/buyer/cart/providers/cart_provider.dart';
+import 'features/buyer/checkout/providers/checkout_provider.dart';
 
-/// Titik awal aplikasi eaTS.
-/// Urutan: siapkan Flutter -> baca file .env -> inisialisasi Supabase -> jalankan aplikasi.
 Future<void> main() async {
-  // Wajib dipanggil jika ada proses async sebelum runApp().
   WidgetsFlutterBinding.ensureInitialized();
 
-  try {
-    // 1. Baca kredensial dari file .env (tidak ikut ke GitHub).
-    await dotenv.load(fileName: '.env');
+  await Supabase.initialize(
+    url: 'https://xteigclclzjfprfnylml.supabase.co',
+    publishableKey: 'sb_publishable_a6j8H21KEZ3CV8vBhhZIKw_dpBNQeWL',
+  );
 
-    final supabaseUrl = dotenv.env['SUPABASE_URL'];
-    final supabasePublishableKey = dotenv.env['SUPABASE_PUBLISHABLE_KEY'];
-
-    if (supabaseUrl == null ||
-        supabaseUrl.isEmpty ||
-        supabasePublishableKey == null ||
-        supabasePublishableKey.isEmpty) {
-      throw Exception(
-        'SUPABASE_URL atau SUPABASE_PUBLISHABLE_KEY belum diisi di file .env',
-      );
-    }
-
-    // 2. Hubungkan aplikasi ke project Supabase.
-    await Supabase.initialize(
-      url: supabaseUrl,
-      publishableKey: supabasePublishableKey,
-    );
-
-    // 3. Jalankan aplikasi.
-    runApp(const MyApp());
-  } catch (e) {
-    // Jika konfigurasi bermasalah, tampilkan pesan yang jelas (bukan layar merah).
-    runApp(_StartupErrorApp(message: e.toString()));
-  }
+  runApp(const MyApp());
 }
 
-/// Akar aplikasi eaTS.
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'eaTS',
-      debugShowCheckedModeBanner: false,
-
-      // Tema global eaTS (warna dan font terpusat di lib/core/theme).
-      theme: AppTheme.lightTheme,
-
-      // Sementara: layar uji koneksi. Nanti diganti Splash Screen (Week berikutnya).
-      home: const OrderArrivedScreen(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => CartProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => CheckoutProvider(),
+        ),
+      ],
+      child: MaterialApp(
+        title: 'eaTS',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        home: const MainScreen(),
+      ),
     );
   }
 }
 
-/// Layar sederhana yang tampil bila aplikasi gagal start (mis. .env belum dibuat).
-class _StartupErrorApp extends StatelessWidget {
-  const _StartupErrorApp({required this.message});
-
-  final String message;
+class MainScreen extends StatelessWidget {
+  const MainScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      home: Scaffold(
-        body: Center(
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              'eaTS gagal dijalankan.\n\n$message\n\n'
-              'Pastikan file .env sudah dibuat dan terdaftar di pubspec.yaml (assets).',
-              textAlign: TextAlign.center,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.restaurant_rounded,
+                  size: 72,
+                  color: Color(0xFF1B207A),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'eaTS',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1B207A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Jajan Cepat, Kuliah Tepat!',
+                  style: TextStyle(fontSize: 15),
+                ),
+                const SizedBox(height: 32),
+                const Text(
+                  'Selamat datang di eaTS',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Aplikasi pemesanan makanan untuk mahasiswa ITS.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           ),
         ),
