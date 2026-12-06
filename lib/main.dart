@@ -4,6 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
 import 'screens/connection_test_screen.dart';
+import 'screens/order_status_screen.dart';
+import 'screens/order_activity_screen.dart';
+import 'screens/order_arrived_screen.dart';
+
 
 /// Titik awal aplikasi eaTS.
 /// Urutan: siapkan Flutter -> baca file .env -> inisialisasi Supabase -> jalankan aplikasi.
@@ -22,11 +26,16 @@ Future<void> main() async {
         supabaseUrl.isEmpty ||
         supabasePublishableKey == null ||
         supabasePublishableKey.isEmpty) {
-      throw Exception('SUPABASE_URL atau SUPABASE_PUBLISHABLE_KEY belum diisi di file .env');
+      throw Exception(
+        'SUPABASE_URL atau SUPABASE_PUBLISHABLE_KEY belum diisi di file .env',
+      );
     }
 
     // 2. Hubungkan aplikasi ke project Supabase.
-    await Supabase.initialize(url: supabaseUrl, publishableKey: supabasePublishableKey);
+    await Supabase.initialize(
+      url: supabaseUrl,
+      publishableKey: supabasePublishableKey,
+    );
 
     // 3. Jalankan aplikasi.
     runApp(const MyApp());
@@ -50,7 +59,7 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
 
       // Sementara: layar uji koneksi. Nanti diganti Splash Screen (Week berikutnya).
-      home: const ConnectionTestScreen(),
+      home: const OrderArrivedScreen(),
     );
   }
 }
