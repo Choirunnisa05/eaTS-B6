@@ -127,3 +127,5 @@ app.*.symbols
 # IDE
 .idea/
 *.iml
+
+/supabase/
