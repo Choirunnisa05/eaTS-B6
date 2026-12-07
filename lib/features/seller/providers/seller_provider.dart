@@ -146,9 +146,8 @@ class SellerProvider extends ChangeNotifier {
 
   // ----------------------------------------------------------------- Pesanan
 
+  /// Terima pesanan: status menjadi `preparing` (sedang disiapkan penjual).
   Future<void> acceptOrder(SellerOrder order) => _setOrderStatus(order, OrderStatus.diproses);
-
-  Future<void> markOrderReady(SellerOrder order) => _setOrderStatus(order, OrderStatus.siap);
 
   /// Tolak pesanan: pindah ke tab Batal dan stok menu dikembalikan
   /// (laporan Bab 2.2.7.3).
