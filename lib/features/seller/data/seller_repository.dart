@@ -182,7 +182,7 @@ class DummySellerRepository implements SellerRepository {
         buyerName: 'Rizky Maulana',
         tenantId: 'tenant-1',
         deliveryAddress: 'Perpustakaan Pusat',
-        status: OrderStatus.siap,
+        status: OrderStatus.diantar,
         subtotal: 33000,
         deliveryFee: 5000,
         totalAmount: 38000,
