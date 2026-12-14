@@ -19,14 +19,28 @@ String _formatRupiah(double value) {
 class MenuCard extends StatelessWidget {
   final MenuItem menu;
 
-  const MenuCard({super.key, required this.menu});
+  /// Dipanggil saat tombol tambah ditekan. Null = tombol nonaktif
+  /// (misalnya warung sedang tutup).
+  final VoidCallback? onAdd;
+
+  /// Jumlah porsi menu ini yang sudah ada di keranjang.
+  final int quantityInCart;
+
+  const MenuCard({
+    super.key,
+    required this.menu,
+    this.onAdd,
+    this.quantityInCart = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
     // Menu hanya bisa dipesan kalau tersedia DAN stoknya masih ada
-    final canOrder = menu.isAvailable && menu.stock > 0;
+    final canOrder = menu.canOrder;
+    // Jangan biarkan jumlah di keranjang melebihi stok
+    final canAddMore = canOrder && quantityInCart < menu.stock;
 
     // Card mengikuti cardTheme dari Global Theme (putih, sudut 16).
     // margin dibuat 0 supaya jarak antar-kartu tetap diatur oleh daftar menu.
@@ -63,7 +77,10 @@ class MenuCard extends StatelessWidget {
                   Text(_formatRupiah(menu.price), style: textTheme.titleMedium),
                   const SizedBox(height: 2),
                   Text(
-                    canOrder ? 'Stok Tersedia: ${menu.stock} Porsi' : 'Habis',
+                    canOrder
+                        ? 'Stok Tersedia: ${menu.stock} Porsi'
+                            '${quantityInCart > 0 ? ' · $quantityInCart di keranjang' : ''}'
+                        : 'Habis',
                     style: textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: canOrder ? AppColors.textPrimary : AppColors.error,
@@ -76,8 +93,7 @@ class MenuCard extends StatelessWidget {
             // Tombol tambah. Kalau onPressed bernilai null, tombol otomatis nonaktif.
             // Warnanya otomatis diambil dari tema (primary).
             IconButton.filled(
-              // TODO: sambungkan ke fitur keranjang (dikerjakan teman)
-              onPressed: canOrder ? () {} : null,
+              onPressed: canAddMore ? onAdd : null,
               icon: const Icon(Icons.add, size: 18),
               visualDensity: VisualDensity.compact,
             ),

@@ -14,8 +14,13 @@ class TenantMenuService {
         .from('tenants')
         .select()
         .eq('id', tenantId)
-        .single();
+        .maybeSingle();
 
+    // maybeSingle() mengembalikan null kalau id tidak ada (mis. warung dihapus),
+    // sehingga layar bisa menampilkan pesan yang jelas, bukan crash.
+    if (data == null) {
+      throw const TenantNotFoundException();
+    }
     return Tenant.fromJson(data);
   }
 
@@ -29,4 +34,12 @@ class TenantMenuService {
 
     return data.map((json) => MenuItem.fromJson(json)).toList();
   }
+}
+
+/// Dilempar ketika id warung tidak ditemukan di tabel `tenants`.
+class TenantNotFoundException implements Exception {
+  const TenantNotFoundException();
+
+  @override
+  String toString() => 'Warung tidak ditemukan atau sudah dihapus.';
 }

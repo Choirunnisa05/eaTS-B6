@@ -22,6 +22,9 @@ class MenuItem {
     required this.isAvailable,
   });
 
+  /// Menu bisa dipesan kalau ditandai tersedia dan stoknya masih ada.
+  bool get canOrder => isAvailable && stock > 0;
+
   /// Mengubah data mentah (Map) dari Supabase menjadi objek MenuItem.
   factory MenuItem.fromJson(Map<String, dynamic> json) {
     return MenuItem(
@@ -31,10 +34,11 @@ class MenuItem {
       description: json['description'] as String?,
       category: json['category'] as String?,
       // kolom `price` bertipe numeric, jadi diubah dulu lewat `num`
-      price: (json['price'] as num).toDouble(),
-      stock: json['stock'] as int,
+      price: (json['price'] as num? ?? 0).toDouble(),
+      // stock dan is_available bisa null untuk menu lama: anggap 0 / tidak tersedia
+      stock: (json['stock'] as num?)?.toInt() ?? 0,
       imageUrl: json['image_url'] as String?,
-      isAvailable: json['is_available'] as bool,
+      isAvailable: json['is_available'] as bool? ?? false,
     );
   }
 }

@@ -7,7 +7,18 @@ import '../models/tenant.dart';
 class TenantHeader extends StatelessWidget {
   final Tenant tenant;
 
-  const TenantHeader({super.key, required this.tenant});
+  /// Jumlah item di keranjang (ditampilkan sebagai badge).
+  final int cartCount;
+
+  /// Membuka halaman keranjang.
+  final VoidCallback? onCartPressed;
+
+  const TenantHeader({
+    super.key,
+    required this.tenant,
+    this.cartCount = 0,
+    this.onCartPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -53,11 +64,15 @@ class TenantHeader extends StatelessWidget {
                     ),
                     const Spacer(),
                     IconButton(
-                      // TODO: sambungkan ke halaman keranjang (fitur teman)
-                      onPressed: () {},
-                      icon: const Icon(
-                        Icons.shopping_cart_outlined,
-                        color: AppColors.textWhite,
+                      onPressed: onCartPressed,
+                      tooltip: 'Keranjang',
+                      icon: Badge(
+                        isLabelVisible: cartCount > 0,
+                        label: Text('$cartCount'),
+                        child: const Icon(
+                          Icons.shopping_cart_outlined,
+                          color: AppColors.textWhite,
+                        ),
                       ),
                     ),
                   ],
@@ -96,7 +111,9 @@ class TenantHeader extends StatelessWidget {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        tenant.address,
+                        tenant.address?.isNotEmpty == true
+                            ? tenant.address!
+                            : 'Alamat belum diisi',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.bodySmall?.copyWith(

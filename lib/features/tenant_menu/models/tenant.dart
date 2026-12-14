@@ -3,7 +3,7 @@ class Tenant {
   final String id;
   final String name;
   final String? description;
-  final String address;
+  final String? address;
   final String? phone;
   final String? imageUrl;
   final bool isOpen;
@@ -12,7 +12,7 @@ class Tenant {
     required this.id,
     required this.name,
     this.description,
-    required this.address,
+    this.address,
     this.phone,
     this.imageUrl,
     required this.isOpen,
@@ -24,10 +24,12 @@ class Tenant {
       id: json['id'] as String,
       name: json['name'] as String,
       description: json['description'] as String?,
-      address: json['address'] as String,
+      // address, phone, image_url, is_open boleh kosong di database,
+      // jadi dibaca dengan aman supaya warung baru tidak membuat layar gagal.
+      address: json['address'] as String?,
       phone: json['phone'] as String?,
       imageUrl: json['image_url'] as String?,
-      isOpen: json['is_open'] as bool,
+      isOpen: json['is_open'] as bool? ?? false,
     );
   }
 }

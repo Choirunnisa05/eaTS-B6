@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../buyer/cart/providers/cart_provider.dart';
 
 import '../models/menu_item.dart';
 import '../services/tenant_menu_service.dart';
@@ -10,7 +13,18 @@ import 'menu_card.dart';
 class MenuListSection extends StatefulWidget {
   final String tenantId;
 
-  const MenuListSection({super.key, required this.tenantId});
+  /// Warung tutup = semua tombol tambah dinonaktifkan.
+  final bool tenantOpen;
+
+  /// Menambahkan menu ke keranjang (logikanya ada di TenantDetailScreen).
+  final ValueChanged<MenuItem> onAdd;
+
+  const MenuListSection({
+    super.key,
+    required this.tenantId,
+    required this.tenantOpen,
+    required this.onAdd,
+  });
 
   @override
   State<MenuListSection> createState() => _MenuListSectionState();
@@ -68,6 +82,7 @@ class _MenuListSectionState extends State<MenuListSection> {
         }
 
         // 4. Berhasil dan ada menu
+        final cart = context.watch<CartProvider>();
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           child: Column(
@@ -75,7 +90,13 @@ class _MenuListSectionState extends State<MenuListSection> {
               for (final menu in menus)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: MenuCard(menu: menu),
+                  child: MenuCard(
+                    menu: menu,
+                    quantityInCart: cart.items
+                        .where((item) => item.menuId == menu.id)
+                        .fold(0, (total, item) => total + item.quantity),
+                    onAdd: widget.tenantOpen ? () => widget.onAdd(menu) : null,
+                  ),
                 ),
             ],
           ),
