@@ -30,7 +30,7 @@ class ShopHeaderCard extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
-          BoxShadow(color: Color(0x171A237E), blurRadius: 16, offset: Offset(0, 4)),
+          BoxShadow(color: Color(0x171B207A), blurRadius: 16, offset: Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -163,7 +163,7 @@ class _PhotoPlaceholder extends StatelessWidget {
         children: [
           const CircleAvatar(
             radius: 24,
-            backgroundColor: Color(0x141A237E),
+            backgroundColor: Color(0x141B207A),
             child: Icon(Icons.camera_alt, size: 20, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 8),

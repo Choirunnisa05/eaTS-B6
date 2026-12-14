@@ -79,7 +79,7 @@ class _Info extends StatelessWidget {
         ? (AppColors.textSecondary, 'Disembunyikan')
         : menu.isOutOfStock
             ? (AppColors.error, 'Habis')
-            : (const Color(0xFF16A34A), 'Live');
+            : (AppColors.success, 'Live');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

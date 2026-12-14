@@ -44,15 +44,24 @@ class SellerTenant {
     );
   }
 
-  SellerTenant copyWith({bool? isOpen, double? rating, int? reviewCount}) {
+  SellerTenant copyWith({
+    String? name,
+    String? description,
+    String? address,
+    String? phone,
+    String? imageUrl,
+    bool? isOpen,
+    double? rating,
+    int? reviewCount,
+  }) {
     return SellerTenant(
       id: id,
       ownerId: ownerId,
-      name: name,
-      description: description,
-      address: address,
-      phone: phone,
-      imageUrl: imageUrl,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      address: address ?? this.address,
+      phone: phone ?? this.phone,
+      imageUrl: imageUrl ?? this.imageUrl,
       isOpen: isOpen ?? this.isOpen,
       rating: rating ?? this.rating,
       reviewCount: reviewCount ?? this.reviewCount,

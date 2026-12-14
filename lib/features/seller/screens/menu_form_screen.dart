@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../models/seller_menu.dart';
 import '../providers/seller_provider.dart';
+import '../utils/photo_picker.dart';
 import '../widgets/menu_image.dart';
 
 /// Halaman Tambah Menu dan Edit Menu (laporan Bab 2.2.8.2 - 2.2.8.5).
@@ -37,7 +38,9 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
   late int _stock;
   late bool _isAvailable;
   String? _category;
+  String? _imageUrl;
   bool _isSaving = false;
+  bool _isUploading = false;
 
   bool get _isEdit => widget.menu != null;
 
@@ -60,6 +63,7 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
     _stock = menu?.stock ?? 0;
     _isAvailable = menu?.isAvailable ?? true;
     _category = (menu?.category.isNotEmpty ?? false) ? menu!.category : null;
+    _imageUrl = menu?.imageUrl;
   }
 
   @override
@@ -89,6 +93,7 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
       category: _category ?? '',
       stock: _stock,
       isAvailable: _isAvailable,
+      imageUrl: _imageUrl,
     );
 
     setState(() => _isSaving = true);
@@ -146,10 +151,26 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
     }
   }
 
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$feature belum tersedia')));
+  /// Pilih foto dari galeri, unggah ke Supabase Storage, lalu simpan URL-nya.
+  /// URL baru masuk ke database saat tombol Simpan/Tambah Menu ditekan.
+  Future<void> _changePhoto() async {
+    if (_isUploading || _isSaving) return;
+    final provider = context.read<SellerProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final photo = await pickPhotoFromGallery();
+      if (photo == null || !mounted) return;
+      setState(() => _isUploading = true);
+      final url = await provider.uploadImage(photo.bytes, photo.fileName);
+      if (!mounted) return;
+      setState(() => _imageUrl = url);
+    } catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Gagal mengganti foto: $e')));
+    } finally {
+      if (mounted) setState(() => _isUploading = false);
+    }
   }
 
   @override
@@ -158,7 +179,7 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9FF),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -181,8 +202,9 @@ class _MenuFormScreenState extends State<MenuFormScreen> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             _PhotoSection(
-              imageUrl: widget.menu?.imageUrl,
-              onChangePhoto: () => _showComingSoon('Ganti foto'),
+              imageUrl: _imageUrl,
+              isUploading: _isUploading,
+              onChangePhoto: _changePhoto,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -351,7 +373,7 @@ class _Labeled extends StatelessWidget {
       children: [
         Text(
           label,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: const Color(0xFF0B1B35)),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AppColors.primary),
         ),
         const SizedBox(height: 6),
         child,
@@ -361,10 +383,15 @@ class _Labeled extends StatelessWidget {
 }
 
 class _PhotoSection extends StatelessWidget {
-  const _PhotoSection({required this.imageUrl, required this.onChangePhoto});
+  const _PhotoSection({
+    required this.imageUrl,
+    required this.onChangePhoto,
+    this.isUploading = false,
+  });
 
   final String? imageUrl;
   final VoidCallback onChangePhoto;
+  final bool isUploading;
 
   @override
   Widget build(BuildContext context) {
@@ -381,6 +408,11 @@ class _PhotoSection extends StatelessWidget {
               placeholderIcon: Icons.add_a_photo_outlined,
             ),
           ),
+          if (isUploading)
+            const ColoredBox(
+              color: Color(0x66000000),
+              child: Center(child: CircularProgressIndicator(color: Colors.white)),
+            ),
           Positioned(
             right: 16,
             bottom: 16,
@@ -390,7 +422,7 @@ class _PhotoSection extends StatelessWidget {
               elevation: 2,
               child: InkWell(
                 customBorder: const StadiumBorder(),
-                onTap: onChangePhoto,
+                onTap: isUploading ? null : onChangePhoto,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
@@ -436,7 +468,7 @@ class _StockCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0x1A4555B7)),
         boxShadow: const [
-          BoxShadow(color: Color(0x14000666), blurRadius: 6, offset: Offset(0, 4)),
+          BoxShadow(color: Color(0x141B207A), blurRadius: 6, offset: Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -458,7 +490,7 @@ class _StockCard extends StatelessWidget {
                       width: 8,
                       height: 8,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF10B981),
+                        color: AppColors.success,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -527,7 +559,7 @@ class _StockCard extends StatelessWidget {
                   label: Text('+ $n'),
                   onPressed: () => onChanged(stock + n),
                   backgroundColor: const Color(0xFFD7E2FF),
-                  side: const BorderSide(color: Color(0x0D000666)),
+                  side: const BorderSide(color: Color(0x0D1B207A)),
                   shape: const StadiumBorder(),
                   labelStyle: textTheme.labelLarge?.copyWith(
                     color: AppColors.textPrimary,
@@ -582,7 +614,7 @@ class _AvailabilityTile extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         title: Text(
           'Tampilkan Menu',
-          style: textTheme.titleMedium?.copyWith(color: const Color(0xFF0B1B35)),
+          style: textTheme.titleMedium?.copyWith(color: AppColors.primary),
         ),
         subtitle: Text(
           'Nonaktifkan untuk menyembunyikan dari aplikasi',

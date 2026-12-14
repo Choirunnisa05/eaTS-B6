@@ -29,9 +29,9 @@ class SellerBottomNav extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: Color(0x0F1A237E))),
+        border: Border(top: BorderSide(color: Color(0x0F1B207A))),
         boxShadow: [
-          BoxShadow(color: Color(0x141A237E), blurRadius: 8, offset: Offset(0, -4)),
+          BoxShadow(color: Color(0x141B207A), blurRadius: 8, offset: Offset(0, -4)),
         ],
       ),
       child: SafeArea(

@@ -6,16 +6,13 @@ import '../data/seller_repository.dart';
 import '../data/supabase_seller_repository.dart';
 import '../providers/seller_provider.dart';
 import 'seller_home_screen.dart';
-import 'seller_login_screen.dart';
 
 /// Pintu masuk modul penjual.
 ///
-/// - Belum login: tampilkan [SellerLoginScreen].
-/// - Sudah login: buat [SellerProvider] untuk akun itu, lalu tampilkan
-///   [SellerHomeScreen].
-///
-/// Setelah fitur login kelompok (branch feat/auth) di-merge, alur login bisa
-/// diarahkan langsung ke [SellerGate] atau [SellerHomeScreen] sesuai role.
+/// Dipanggil oleh EatsAuthGate (lib/eats_auth.dart) setelah login dengan
+/// peran penjual. Membuat [SellerProvider] untuk akun itu, lalu menampilkan
+/// [SellerHomeScreen]. Login dan logout diurus EatsAuthGate, jadi tidak ada
+/// layar login khusus penjual lagi.
 class SellerGate extends StatelessWidget {
   const SellerGate({super.key, this.useDummyData = false});
 
@@ -36,7 +33,10 @@ class SellerGate extends StatelessWidget {
       stream: auth.onAuthStateChange,
       builder: (context, snapshot) {
         final user = auth.currentUser;
-        if (user == null) return const SellerLoginScreen();
+        // Sesi baru saja berakhir: EatsAuthGate akan kembali ke halaman login.
+        if (user == null) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
 
         return ChangeNotifierProvider(
           // Key berdasarkan id akun: kalau ganti akun, provider dibuat ulang

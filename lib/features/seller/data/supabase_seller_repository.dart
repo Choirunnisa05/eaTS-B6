@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/seller_menu.dart';
@@ -18,6 +20,10 @@ class SupabaseSellerRepository implements SellerRepository {
 
   /// Pesanan yang diambil paling banyak sekian, dari yang terbaru.
   static const _batasPesanan = 100;
+
+  /// Bucket Supabase Storage untuk foto menu & warung
+  /// (dibuat oleh supabase_storage_foto.sql).
+  static const _bucketFoto = 'eats-images';
 
   String get _userId {
     final user = _db.auth.currentUser;
@@ -62,6 +68,51 @@ class SupabaseSellerRepository implements SellerRepository {
         .eq('id', tenantId)
         .select('id');
     _pastikanBerubah(rows, 'status warung');
+  }
+
+  @override
+  Future<SellerTenant> updateTenant(SellerTenant tenant) async {
+    final rows = await _db
+        .from('tenants')
+        .update({
+          'name': tenant.name,
+          'description': tenant.description,
+          'address': tenant.address,
+          'phone': tenant.phone,
+          'image_url': tenant.imageUrl,
+        })
+        .eq('id', tenant.id)
+        .select('id');
+    _pastikanBerubah(rows, 'data warung');
+    return tenant;
+  }
+
+  // -------------------------------------------------------------------- Foto
+
+  @override
+  Future<String> uploadImage(Uint8List bytes, {required String fileName}) async {
+    final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : 'jpg';
+    final contentType = switch (ext) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+    // Folder pertama = id penjual, supaya policy Storage hanya mengizinkan
+    // pemilik menulis ke foldernya sendiri.
+    final path = '$_userId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    try {
+      await _db.storage.from(_bucketFoto).uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: contentType, upsert: true),
+          );
+    } on StorageException catch (e) {
+      throw SellerRepositoryException(
+        'Foto gagal diunggah (${e.message}). Pastikan bucket "$_bucketFoto" '
+        'sudah dibuat dengan supabase_storage_foto.sql.',
+      );
+    }
+    return _db.storage.from(_bucketFoto).getPublicUrl(path);
   }
 
   // -------------------------------------------------------------------- Menu

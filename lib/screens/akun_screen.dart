@@ -682,12 +682,6 @@ class _SellerView extends StatelessWidget {
       stats: stats,
       entries: [
         _MenuEntry(Icons.school_rounded, 'Edit Profil', onEdit),
-        // Data warung (nama, alamat, telepon) diubah lewat Edit Profil.
-        _MenuEntry(Icons.storefront_rounded, 'Pengaturan Warung', onEdit),
-        _MenuEntry(Icons.account_balance_rounded, 'Rekening Bank',
-            () => _segeraHadir(context, 'Rekening Bank')),
-        _MenuEntry(Icons.bar_chart_rounded, 'Laporan Penjualan',
-            () => _segeraHadir(context, 'Laporan Penjualan')),
         _MenuEntry(Icons.settings_rounded, 'Pengaturan', onSettings),
       ],
       footerLabel: 'eaTS v2.0 · Seller',

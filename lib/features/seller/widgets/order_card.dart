@@ -8,16 +8,16 @@ import '../utils/formatters.dart';
 ({Color background, Color foreground}) orderStatusColors(OrderStatus status) {
   switch (status) {
     case OrderStatus.masuk:
-      return (background: const Color(0xFFFFC107), foreground: AppColors.textPrimary);
+      return (background: AppColors.warning, foreground: AppColors.textPrimary);
     case OrderStatus.diterima:
     case OrderStatus.diproses:
       return (background: const Color(0xFFE3F2FD), foreground: AppColors.textPrimary);
     case OrderStatus.diantar:
-      return (background: const Color(0xFFE8F5E9), foreground: const Color(0xFF2E7D32));
+      return (background: const Color(0xFFE8F5E9), foreground: AppColors.success);
     case OrderStatus.selesai:
-      return (background: const Color(0xFFEEF0FC), foreground: AppColors.textSecondary);
+      return (background: AppColors.lightBlue, foreground: AppColors.textSecondary);
     case OrderStatus.dibatalkan:
-      return (background: const Color(0xFFFFEBEE), foreground: const Color(0xFFC62828));
+      return (background: const Color(0xFFFFEBEE), foreground: AppColors.error);
   }
 }
 
@@ -49,7 +49,7 @@ class OrderCard extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
-          BoxShadow(color: Color(0x141A237E), blurRadius: 16, offset: Offset(0, 4)),
+          BoxShadow(color: Color(0x141B207A), blurRadius: 16, offset: Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -93,7 +93,7 @@ class OrderCard extends StatelessWidget {
               children: [
                 const CircleAvatar(
                   radius: 14,
-                  backgroundColor: Color(0x141A237E),
+                  backgroundColor: Color(0x141B207A),
                   child: Icon(Icons.person, size: 14, color: AppColors.textPrimary),
                 ),
                 const SizedBox(width: 8),
@@ -228,8 +228,8 @@ class OrderCard extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: isBusy ? null : onReject,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFE53935),
-                    side: const BorderSide(color: Color(0xFFE53935), width: 2),
+                    foregroundColor: AppColors.error,
+                    side: const BorderSide(color: AppColors.error, width: 2),
                     minimumSize: const Size.fromHeight(60),
                     shape: buttonShape,
                     textStyle: buttonText,
@@ -272,13 +272,13 @@ class OrderSummaryTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final statusColors = orderStatusColors(order.status);
     final statusTextColor = order.status == OrderStatus.masuk
-        ? const Color(0xFFFFC107)
+        ? AppColors.warning
         : statusColors.foreground;
 
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
-      shadowColor: const Color(0x0F1A237E),
+      shadowColor: const Color(0x0F1B207A),
       elevation: 3,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -331,7 +331,7 @@ class _CardDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: Color(0x0F1A237E));
+    return const Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: Color(0x0F1B207A));
   }
 }
 
@@ -352,13 +352,13 @@ class _InfoBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: const Color(0xFF2E7D32)),
+          Icon(icon, size: 18, color: AppColors.success),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFF2E7D32),
+                    color: AppColors.success,
                     fontWeight: FontWeight.w600,
                   ),
             ),

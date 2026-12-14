@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/seller_repository.dart';
@@ -69,6 +71,22 @@ class SellerProvider extends ChangeNotifier {
     }
   }
 
+  /// Memuat ulang data warung & pesanan tanpa spinner penuh
+  /// (dipakai pengecekan berkala dan saat pindah tab).
+  Future<void> refreshOrders() async {
+    if (_isLoading) return;
+    try {
+      final tenant = await _repository.fetchMyTenant();
+      _tenant = tenant;
+      _orders = tenant == null ? const [] : await _repository.fetchOrders(tenant.id);
+      _error = null;
+      notifyListeners();
+    } catch (e) {
+      _error = 'Gagal memuat pesanan: $e';
+      notifyListeners();
+    }
+  }
+
   // ---------------------------------------------------------- Status warung
 
   Future<void> setOpen(bool isOpen) async {
@@ -83,6 +101,18 @@ class SellerProvider extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+  }
+
+  /// Menyimpan perubahan data warung (halaman Edit Warung).
+  Future<void> updateTenant(SellerTenant updated) async {
+    final saved = await _repository.updateTenant(updated);
+    _tenant = saved;
+    notifyListeners();
+  }
+
+  /// Mengunggah foto lalu mengembalikan URL-nya untuk disimpan di menu/warung.
+  Future<String> uploadImage(Uint8List bytes, String fileName) {
+    return _repository.uploadImage(bytes, fileName: fileName);
   }
 
   // -------------------------------------------------------------------- Menu
