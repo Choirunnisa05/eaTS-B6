@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/route_info.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class DeliveryMap extends StatelessWidget {
   final MapController controller;
@@ -95,7 +96,7 @@ class DeliveryMap extends StatelessWidget {
                       alignment: Alignment.topCenter,
                       child: const Icon(
                         Icons.location_pin,
-                        color: Color(0xFFE5484D),
+                        color: AppColors.error,
                         size: 42,
                       ),
                     ),
@@ -175,7 +176,7 @@ class DeliveryMap extends StatelessWidget {
         child: SizedBox(
           width: 34,
           height: 34,
-          child: Icon(icon, size: 19, color: const Color(0xFF1B207A)),
+          child: Icon(icon, size: 19, color: AppColors.primary),
         ),
       ),
     );

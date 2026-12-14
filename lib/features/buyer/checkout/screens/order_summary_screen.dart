@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../screens/order_status_screen.dart';
 import '../../cart/providers/cart_provider.dart';
 import 'delivery_point_screen.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class OrderSummaryScreen extends StatefulWidget {
   final DeliverySelection delivery;
@@ -20,13 +22,13 @@ class OrderSummaryScreen extends StatefulWidget {
 }
 
 class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
-  static const Color navy = Color(0xFF1B207A);
-  static const Color background = Color(0xFFF4F5FC);
-  static const Color secondaryText = Color(0xFF7E89A5);
-  static const Color borderColor = Color(0xFFE3E6F0);
-  static const Color lightBlue = Color(0xFFEAF4FF);
-  static const Color pinRed = Color(0xFFF05252);
-  static const Color green = Color(0xFF22A85A);
+  static const Color navy = AppColors.primary;
+  static const Color background = AppColors.background;
+  static const Color secondaryText = AppColors.textSecondary;
+  static const Color borderColor = AppColors.border;
+  static const Color lightBlue = AppColors.lightBlue;
+  static const Color pinRed = AppColors.error;
+  static const Color green = AppColors.success;
 
   late DeliverySelection _delivery;
 
@@ -219,7 +221,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                       foregroundColor: Colors.white,
                       elevation: 0,
                     ),
-                    child: const Text('Selesai'),
+                    child: const Text('Lihat Status Pesanan'),
                   ),
                 ),
               ],
@@ -230,8 +232,13 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
 
       if (!mounted) return;
 
-      // Kembali ke halaman sebelumnya setelah konfirmasi.
-      Navigator.pop(context);
+      // Tutup Keranjang & Konfirmasi, lalu buka Status Pesanan.
+      // Tanpa orderId, OrderStatusScreen memuat pesanan terbaru pembeli,
+      // yaitu pesanan yang baru saja dibuat oleh RPC di atas.
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const OrderStatusScreen()),
+        (route) => route.isFirst,
+      );
     } on PostgrestException catch (error) {
       if (!mounted) return;
 
@@ -270,7 +277,8 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     final subtotal = cart.totalPrice;
     final totalProducts = cart.totalItems;
 
-    // Ongkos kirim belum menggunakan perhitungan tarif.
+    // Ongkir area kampus gratis (sesuai promo di Beranda), jadi RPC
+    // juga dikirim p_delivery_fee = 0. Ubah di dua tempat bila tarif berlaku.
     const int shippingFee = 0;
     final total = subtotal + shippingFee;
 
@@ -531,7 +539,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEEF0FC),
+                      color: AppColors.lightBlue,
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(

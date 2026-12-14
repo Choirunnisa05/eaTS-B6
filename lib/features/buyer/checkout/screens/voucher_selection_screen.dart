@@ -1,13 +1,14 @@
 
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class VoucherSelectionScreen extends StatelessWidget {
   const VoucherSelectionScreen({super.key});
 
-  static const Color navy = Color(0xFF1B207A);
-  static const Color background = Color(0xFFF4F5FC);
-  static const Color secondaryText = Color(0xFF7E89A5);
-  static const Color borderColor = Color(0xFFE3E6F0);
+  static const Color navy = AppColors.primary;
+  static const Color background = AppColors.background;
+  static const Color secondaryText = AppColors.textSecondary;
+  static const Color borderColor = AppColors.border;
 
   @override
   Widget build(BuildContext context) {

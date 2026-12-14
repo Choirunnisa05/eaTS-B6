@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/place_result.dart';
 import '../models/route_info.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class DeliveryInformationCard extends StatelessWidget {
   final PlaceResult? place;
@@ -14,9 +15,9 @@ class DeliveryInformationCard extends StatelessWidget {
     required this.isLoading,
   });
 
-  static const navy = Color(0xFF1B207A);
-  static const secondaryText = Color(0xFF7E89A5);
-  static const borderColor = Color(0xFFE3E6F0);
+  static const navy = AppColors.primary;
+  static const secondaryText = AppColors.textSecondary;
+  static const borderColor = AppColors.border;
 
   @override
   Widget build(BuildContext context) {
@@ -84,9 +85,9 @@ class RouteInformationCard extends StatelessWidget {
     required this.error,
   });
 
-  static const navy = Color(0xFF1B207A);
-  static const secondaryText = Color(0xFF7E89A5);
-  static const borderColor = Color(0xFFE3E6F0);
+  static const navy = AppColors.primary;
+  static const secondaryText = AppColors.textSecondary;
+  static const borderColor = AppColors.border;
 
   String _distance() {
     final meters = route?.distanceInMeters;
@@ -189,9 +190,9 @@ class CoordinateCard extends StatelessWidget {
 
   const CoordinateCard({super.key, required this.position});
 
-  static const navy = Color(0xFF1B207A);
-  static const secondaryText = Color(0xFF7E89A5);
-  static const borderColor = Color(0xFFE3E6F0);
+  static const navy = AppColors.primary;
+  static const secondaryText = AppColors.textSecondary;
+  static const borderColor = AppColors.border;
 
   @override
   Widget build(BuildContext context) {
@@ -247,9 +248,9 @@ class DeliveryNoteField extends StatelessWidget {
     required this.onChanged,
   });
 
-  static const navy = Color(0xFF1B207A);
-  static const secondaryText = Color(0xFF7E89A5);
-  static const borderColor = Color(0xFFE3E6F0);
+  static const navy = AppColors.primary;
+  static const secondaryText = AppColors.textSecondary;
+  static const borderColor = AppColors.border;
 
   @override
   Widget build(BuildContext context) {
