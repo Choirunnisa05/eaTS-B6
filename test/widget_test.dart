@@ -57,7 +57,16 @@ void main() {
       expect(menu.preparationTime, 15);
     });
 
+    test('Teks status sama dengan aturan orders_status_check di database', () {
+      const diizinkan = {'pending', 'confirmed', 'preparing', 'on_delivery', 'delivered', 'cancelled'};
+      for (final status in OrderStatus.values) {
+        expect(diizinkan.contains(status.dbValue), isTrue, reason: status.dbValue);
+      }
+    });
+
     test('OrderStatus.fromDb mengenali teks status', () {
+      expect(OrderStatus.fromDb('preparing'), OrderStatus.diproses);
+      expect(OrderStatus.fromDb('on_delivery'), OrderStatus.diantar);
       expect(OrderStatus.fromDb('Diproses Penjual'), OrderStatus.diproses);
       expect(OrderStatus.fromDb('pesanan masuk'), OrderStatus.masuk);
       expect(OrderStatus.fromDb('pending'), OrderStatus.masuk);

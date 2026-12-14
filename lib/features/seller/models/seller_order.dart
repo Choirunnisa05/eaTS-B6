@@ -1,16 +1,16 @@
 /// Status pesanan.
 ///
 /// [dbValue] adalah teks yang disimpan di kolom `orders.status`. Nilainya
-/// diambil dari laporan (Bab 2.3.1) dan BELUM disepakati kelompok. Kalau
-/// kelompok memakai teks lain, cukup ubah [dbValue] di sini.
+/// HARUS sama dengan daftar yang diizinkan aturan CHECK `orders_status_check`
+/// di database: pending, confirmed, preparing, on_delivery, delivered,
+/// cancelled. [label] adalah teks yang tampil di aplikasi.
 enum OrderStatus {
-  masuk('Pesanan Masuk', 'Baru Masuk'),
-  diproses('Diproses Penjual', 'Diproses'),
-  siap('Siap', 'Siap'),
-  dijemput('Dijemput Kurir', 'Dijemput Kurir'),
-  tiba('Tiba di Titik', 'Tiba di Titik'),
-  selesai('Selesai', 'Selesai'),
-  dibatalkan('Dibatalkan', 'Dibatalkan');
+  masuk('pending', 'Baru Masuk'),
+  diterima('confirmed', 'Diterima'),
+  diproses('preparing', 'Diproses'),
+  diantar('on_delivery', 'Diantar Kurir'),
+  selesai('delivered', 'Selesai'),
+  dibatalkan('cancelled', 'Dibatalkan');
 
   const OrderStatus(this.dbValue, this.label);
 
@@ -19,32 +19,33 @@ enum OrderStatus {
   /// Teks yang tampil di label status pada kartu pesanan.
   final String label;
 
-  /// Membaca teks dari kolom `orders.status`. Huruf besar/kecil diabaikan,
-  /// dan beberapa istilah bahasa Inggris ikut dikenali untuk berjaga-jaga
-  /// kalau default di database memakai istilah lain.
+  /// Membaca teks dari kolom `orders.status`. Huruf besar/kecil diabaikan.
+  /// Teks status lama berbahasa Indonesia ikut dikenali untuk berjaga-jaga.
   static OrderStatus fromDb(String? value) {
     final v = (value ?? '').trim().toLowerCase();
     for (final status in OrderStatus.values) {
-      if (status.dbValue.toLowerCase() == v) return status;
+      if (status.dbValue == v) return status;
     }
     return switch (v) {
-      'pending' || 'new' || 'menunggu' || 'baru' => OrderStatus.masuk,
-      'processing' || 'diproses' || 'accepted' => OrderStatus.diproses,
-      'ready' || 'siap diambil' => OrderStatus.siap,
-      'picked_up' || 'delivering' || 'on_delivery' => OrderStatus.dijemput,
-      'arrived' => OrderStatus.tiba,
-      'completed' || 'done' || 'delivered' => OrderStatus.selesai,
-      'cancelled' || 'canceled' || 'rejected' || 'ditolak' => OrderStatus.dibatalkan,
+      'pesanan masuk' || 'baru' => OrderStatus.masuk,
+      'diterima' => OrderStatus.diterima,
+      'diproses penjual' || 'diproses' => OrderStatus.diproses,
+      'dijemput kurir' || 'tiba di titik' => OrderStatus.diantar,
+      'selesai' || 'completed' => OrderStatus.selesai,
+      'dibatalkan' || 'canceled' => OrderStatus.dibatalkan,
       _ => OrderStatus.masuk,
     };
   }
 }
 
 /// Tab di halaman Pesanan penjual beserta status yang masuk ke tab itu.
+///
+/// Database tidak punya status "siap dijemput", jadi tab ketiga berisi
+/// pesanan yang sedang diantar kurir (on_delivery).
 enum SellerOrderTab {
   masuk('Masuk', [OrderStatus.masuk]),
-  diproses('Diproses', [OrderStatus.diproses]),
-  siap('Siap', [OrderStatus.siap, OrderStatus.dijemput, OrderStatus.tiba]),
+  diproses('Diproses', [OrderStatus.diterima, OrderStatus.diproses]),
+  diantar('Diantar', [OrderStatus.diantar]),
   selesai('Selesai', [OrderStatus.selesai]),
   batal('Batal', [OrderStatus.dibatalkan]);
 

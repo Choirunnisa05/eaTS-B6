@@ -293,11 +293,6 @@ class _OrderListState extends State<_OrderList> with AutomaticKeepAliveClientMix
                     'Pesanan ${order.displayCode} diterima',
                   ),
                   onReject: () => _confirmReject(order),
-                  onMarkReady: () => _changeStatus(
-                    order,
-                    () => provider.markOrderReady(order),
-                    'Pesanan ${order.displayCode} siap',
-                  ),
                 );
               },
             ),

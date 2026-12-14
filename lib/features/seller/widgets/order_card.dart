@@ -9,11 +9,10 @@ import '../utils/formatters.dart';
   switch (status) {
     case OrderStatus.masuk:
       return (background: const Color(0xFFFFC107), foreground: AppColors.textPrimary);
+    case OrderStatus.diterima:
     case OrderStatus.diproses:
       return (background: const Color(0xFFE3F2FD), foreground: AppColors.textPrimary);
-    case OrderStatus.siap:
-    case OrderStatus.dijemput:
-    case OrderStatus.tiba:
+    case OrderStatus.diantar:
       return (background: const Color(0xFFE8F5E9), foreground: const Color(0xFF2E7D32));
     case OrderStatus.selesai:
       return (background: const Color(0xFFEEF0FC), foreground: AppColors.textSecondary);
@@ -30,14 +29,12 @@ class OrderCard extends StatelessWidget {
     required this.order,
     this.onAccept,
     this.onReject,
-    this.onMarkReady,
     this.isBusy = false,
   });
 
   final SellerOrder order;
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
-  final VoidCallback? onMarkReady;
 
   /// True saat perubahan status sedang disimpan (tombol dinonaktifkan).
   final bool isBusy;
@@ -243,30 +240,19 @@ class OrderCard extends StatelessWidget {
             ],
           ),
         );
+      case OrderStatus.diterima:
       case OrderStatus.diproses:
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: FilledButton.icon(
-            onPressed: isBusy ? null : onMarkReady,
-            icon: const Icon(Icons.check_circle_outline),
-            label: const Text('Tandai Siap'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              minimumSize: const Size.fromHeight(48),
-              shape: buttonShape,
-              textStyle: buttonText,
-            ),
-          ),
+        return _InfoBanner(
+          icon: Icons.soup_kitchen_outlined,
+          text: order.isDelivery
+              ? 'Sedang disiapkan, menunggu kurir menjemput'
+              : 'Sedang disiapkan, menunggu diambil pembeli',
         );
-      case OrderStatus.siap:
-      case OrderStatus.dijemput:
-      case OrderStatus.tiba:
-        final info = switch (order.status) {
-          OrderStatus.dijemput => 'Sedang diantar kurir',
-          OrderStatus.tiba => 'Sudah tiba di titik antar',
-          _ => order.isDelivery ? 'Menunggu dijemput kurir' : 'Menunggu diambil pembeli',
-        };
-        return _InfoBanner(icon: Icons.delivery_dining, text: info);
+      case OrderStatus.diantar:
+        return const _InfoBanner(
+          icon: Icons.delivery_dining,
+          text: 'Sedang diantar kurir',
+        );
       case OrderStatus.selesai:
       case OrderStatus.dibatalkan:
         return const SizedBox(height: 4);
