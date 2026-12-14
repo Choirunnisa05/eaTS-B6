@@ -1,38 +1,195 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/utils/order_status.dart';
+import '../services/order_service.dart';
+import 'order_arrived_screen.dart';
+import 'review_screen.dart';
 import '../core/utils/formatters.dart';
 import '../core/widgets/app_card.dart';
 
 /// Warna teks gelap dan pil total di Figma. Belum ada di AppColors.
-const _ink = Color(0xFF0F1235);
+const _ink = AppColors.primary;
 
-class OrderStatusScreen extends StatelessWidget {
-  const OrderStatusScreen({super.key});
+/// Status pesanan pembeli. Kalau [orderId] kosong, layar menampilkan
+/// pesanan terbaru milik pembeli (dipakai tepat setelah checkout berhasil).
+class OrderStatusScreen extends StatefulWidget {
+  const OrderStatusScreen({super.key, this.orderId});
 
-  // ===== Data dummy, nanti diganti data dari Supabase (OrderService) =====
-  static const String _orderCode = 'eaTS-0042';
-  static const int _currentStep = 1; // 0 = Pesanan Masuk ... 3 = Tiba di Titik
-  static const String _estimasi = '~12 Menit lagi';
-  static const String _courierName = 'Rizky';
-  static const String _courierPlate = 'L 1234 AB';
-  static const double _courierRating = 4.9;
-  static const String _dropPoint = 'Lobby Gedung Informatika';
-  static const String _dropNote = 'Harap standby di lokasi agar mudah ditemui';
-  static const num _deliveryFee = 5000;
-  static const List<Map<String, dynamic>> _items = [
-    {'name': 'Nasi Ayam Geprek', 'qty': 1, 'price': 15000},
-    {'name': 'Es Teh', 'qty': 2, 'price': 2500},
-  ];
+  final String? orderId;
 
-  num get _subtotal => _items.fold<num>(
-      0, (sum, i) => sum + (i['price'] as num) * (i['qty'] as int));
-  num get _total => _subtotal + _deliveryFee;
-  int get _itemCount =>
-      _items.fold<int>(0, (sum, i) => sum + (i['qty'] as int));
+  @override
+  State<OrderStatusScreen> createState() => _OrderStatusScreenState();
+}
+
+class _OrderStatusScreenState extends State<OrderStatusScreen> {
+  final _service = OrderService();
+  BuyerOrder? _order;
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+  Timer? _poller;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    // Status diubah penjual/kurir dari HP lain, jadi dicek ulang berkala.
+    _poller = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (_order != null && isOrderActive(_order!.status)) _load(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _poller?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final id = widget.orderId ?? _order?.id;
+      final order = id != null
+          ? await _service.getOrderById(id)
+          : await _service.getLatestOrder();
+      if (!mounted) return;
+      setState(() {
+        _order = order;
+        _loading = false;
+        _error = order == null ? 'Pesanan tidak ditemukan.' : null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        if (!silent) _error = 'Gagal memuat pesanan. Periksa koneksi lalu coba lagi.';
+      });
+    }
+  }
+
+  Future<void> _cancel() async {
+    final order = _order;
+    if (order == null || _busy) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Batalkan pesanan?'),
+        content: const Text('Pesanan yang dibatalkan tidak bisa dikembalikan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Tidak'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final ok = await _service.cancelOrder(order.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ok
+            ? 'Pesanan dibatalkan.'
+            : 'Pesanan sudah diterima penjual, tidak bisa dibatalkan.'),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal membatalkan: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+      await _load(silent: true);
+    }
+  }
+
+  Future<void> _openArrived() async {
+    final order = _order;
+    if (order == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => OrderArrivedScreen(orderId: order.id)),
+    );
+    if (mounted) _load(silent: true);
+  }
+
+  Future<void> _openReview() async {
+    final order = _order;
+    if (order == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ReviewScreen(orderId: order.id)),
+    );
+  }
+
+  void _contactCourier() {
+    final phone = _order?.courierPhone;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(phone == null || phone.isEmpty
+          ? 'Nomor kurir belum tersedia.'
+          : 'Hubungi kurir di $phone'),
+    ));
+  }
+
+  String _estimateText(BuyerOrder order) {
+    switch (order.status) {
+      case OrderStatusValue.delivered:
+        return 'Sudah Tiba';
+      case OrderStatusValue.cancelled:
+        return 'Dibatalkan';
+      case OrderStatusValue.pending:
+        return 'Menunggu Warung';
+    }
+    final minutes = order.estimateMinutes;
+    if (minutes != null && minutes > 0) {
+      final eta = order.createdAt.add(Duration(minutes: minutes));
+      final left = eta.difference(DateTime.now()).inMinutes;
+      return left > 0 ? '~$left Menit lagi' : 'Sebentar lagi';
+    }
+    return orderStatusLabel(order.status);
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && _order == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final order = _order;
+    if (order == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_error ?? 'Pesanan tidak ditemukan.',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                FilledButton(onPressed: _load, child: const Text('Coba Lagi')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final cancelled = order.status == OrderStatusValue.cancelled;
+    final hasCourier = order.courierId != null;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -51,39 +208,83 @@ class OrderStatusScreen extends StatelessWidget {
                     ),
                   ),
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                  child: const Column(
+                  child: Column(
                     children: [
-                      _Header(orderCode: _orderCode),
-                      SizedBox(height: 20),
-                      _OrderStepper(currentStep: _currentStep),
+                      _Header(orderCode: order.code),
+                      const SizedBox(height: 20),
+                      _OrderStepper(currentStep: orderStepOf(order.status)),
                     ],
                   ),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-                    child: Column(
-                      children: [
-                        const _EstimateCard(text: _estimasi),
-                        const SizedBox(height: 14),
-                        const _CourierCard(
-                          name: _courierName,
-                          plate: _courierPlate,
-                          rating: _courierRating,
-                        ),
-                        const SizedBox(height: 14),
-                        const _DropPointCard(
-                          point: _dropPoint,
-                          note: _dropNote,
-                        ),
-                        const SizedBox(height: 14),
-                        _OrderDetailCard(
-                          items: _items,
-                          deliveryFee: _deliveryFee,
-                        ),
-                        const SizedBox(height: 32),
-                        _CancelSection(canCancel: _currentStep == 0),
-                      ],
+                  child: RefreshIndicator(
+                    onRefresh: () => _load(silent: true),
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                      child: Column(
+                        children: [
+                          _EstimateCard(text: _estimateText(order)),
+                          const SizedBox(height: 14),
+                          if (!cancelled) ...[
+                            _CourierCard(
+                              name: hasCourier
+                                  ? (order.courierName ?? 'Kurir eaTS')
+                                  : 'Mencari kurir...',
+                              plate: order.courierPlate ?? '-',
+                              rating: null,
+                              onContact: hasCourier ? _contactCourier : null,
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          _DropPointCard(
+                            point: order.deliveryAddress ?? '-',
+                            note: order.deliveryNotes?.isNotEmpty == true
+                                ? order.deliveryNotes!
+                                : 'Warung: ${order.tenantName}',
+                          ),
+                          const SizedBox(height: 14),
+                          _OrderDetailCard(
+                            items: [
+                              for (final item in order.items)
+                                {
+                                  'name': item.name,
+                                  'qty': item.quantity,
+                                  'price': item.unitPrice,
+                                },
+                            ],
+                            deliveryFee: order.deliveryFee,
+                          ),
+                          const SizedBox(height: 24),
+                          if (order.status == OrderStatusValue.onDelivery)
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: _openArrived,
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('Pesanan Sudah Sampai?'),
+                              ),
+                            ),
+                          if (order.status == OrderStatusValue.delivered)
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: _openReview,
+                                icon: const Icon(Icons.star_rate_rounded),
+                                label: const Text('Beri Ulasan'),
+                              ),
+                            ),
+                          const SizedBox(height: 24),
+                          if (!cancelled &&
+                              order.status != OrderStatusValue.delivered)
+                            _CancelSection(
+                              canCancel: order.status ==
+                                      OrderStatusValue.pending &&
+                                  !_busy,
+                              onCancel: _cancel,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -95,7 +296,7 @@ class OrderStatusScreen extends StatelessWidget {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 12, top: 4),
-          child: _TotalPill(total: _total, itemCount: _itemCount),
+          child: _TotalPill(total: order.totalAmount, itemCount: order.itemCount),
         ),
       ),
     );
@@ -129,8 +330,14 @@ class _Header extends StatelessWidget {
           ),
           child: IconButton(
             padding: EdgeInsets.zero,
-            icon: const Icon(Icons.share, color: AppColors.primary, size: 20),
-            onPressed: () {}, // TODO: bagikan status pesanan
+            icon: const Icon(Icons.copy, color: AppColors.primary, size: 20),
+            tooltip: 'Salin kode pesanan',
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: orderCode));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Kode $orderCode disalin')),
+              );
+            },
           ),
         ),
       ],
@@ -146,7 +353,7 @@ class _OrderStepper extends StatelessWidget {
   static const _labels = [
     'Pesanan Masuk',
     'Diproses Penjual',
-    'Dijemput Kurir',
+    'Diantar Kurir',
     'Tiba di Titik',
   ];
 
@@ -289,10 +496,14 @@ class _CourierCard extends StatelessWidget {
     required this.name,
     required this.plate,
     required this.rating,
+    this.onContact,
   });
   final String name;
   final String plate;
-  final double rating;
+
+  /// Belum ada tabel rating kurir, jadi null = tampil "Baru".
+  final double? rating;
+  final VoidCallback? onContact;
 
   Widget _roundButton(IconData icon) {
     return Container(
@@ -306,7 +517,7 @@ class _CourierCard extends StatelessWidget {
       child: IconButton(
         padding: EdgeInsets.zero,
         icon: Icon(icon, size: 20, color: AppColors.primary),
-        onPressed: () {}, // TODO: buka chat / telepon kurir
+        onPressed: onContact,
       ),
     );
   }
@@ -321,7 +532,7 @@ class _CourierCard extends StatelessWidget {
             children: [
                             ClipOval(
                 child: Image.asset(
-                  'assets/images/rizky.png',
+                  'assets/images/karir.png',
                   width: 60,
                   height: 60,
                   fit: BoxFit.cover,
@@ -385,7 +596,7 @@ class _CourierCard extends StatelessWidget {
                     const Icon(Icons.star, size: 15, color: AppColors.warning),
                     const SizedBox(width: 2),
                     Text(
-                      rating.toString(),
+                      rating?.toStringAsFixed(1) ?? 'Baru',
                       style: textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -559,8 +770,9 @@ class _OrderDetailCardState extends State<_OrderDetailCard> {
 
 /// Tombol "Batalkan Pesanan" + keterangan.
 class _CancelSection extends StatelessWidget {
-  const _CancelSection({required this.canCancel});
+  const _CancelSection({required this.canCancel, required this.onCancel});
   final bool canCancel;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -569,8 +781,7 @@ class _CancelSection extends StatelessWidget {
     return Column(
       children: [
         InkWell(
-          // TODO: OrderService.updateStatus(orderId, 'Dibatalkan')
-          onTap: canCancel ? () {} : null,
+          onTap: canCancel ? onCancel : null,
           child: Padding(
             padding: const EdgeInsets.all(6),
             child: Row(
