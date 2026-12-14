@@ -2,20 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'features/buyer/cart/providers/cart_provider.dart';
+import 'features/buyer/cart/screens/cart_screen.dart';
 import 'features/buyer/home/models/buyer_tenant.dart';
 import 'features/buyer/home/screens/buyer_home_screen.dart';
 import 'features/courier/screens/courier_home_screen.dart';
 import 'features/seller/screens/seller_gate.dart';
+import 'features/tenant_menu/screens/tenant_detail_screen.dart';
+import 'screens/akun_screen.dart';
+import 'screens/order_activity_screen.dart';
 
-const navy = Color(0xff1b237f);
-const ink = Color(0xff121d59);
-const muted = Color(0xff596b90);
-const mist = Color(0xfff5f7ff);
-const line = Color(0xffe1e5f2);
+// Warna halaman login memakai AppColors supaya sama dengan layar lain.
+const navy = AppColors.primary;
+const ink = AppColors.textPrimary;
+const muted = AppColors.textSecondary;
+const mist = AppColors.background;
+const line = AppColors.border;
 const intentKey = 'eats.auth.intent.v1';
 final _client = Supabase.instance.client;
 
@@ -76,16 +84,11 @@ class EatsAuthApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AppTheme.lightTheme;
     return MaterialApp(
       title: 'eaTS',
       debugShowCheckedModeBanner: false,
-      theme: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontFamily: 'Plus Jakarta Sans'),
-        primaryTextTheme: theme.primaryTextTheme.apply(
-          fontFamily: 'Plus Jakarta Sans',
-        ),
-      ),
+      // Font Plus Jakarta Sans sudah diatur di AppTheme untuk semua layar.
+      theme: AppTheme.lightTheme,
       home: EatsAuthGate(redirectError: redirectError),
     );
   }
@@ -558,6 +561,11 @@ class _Account extends StatefulWidget {
 class _AccountState extends State<_Account> {
   EatsRole? stored, chosen;
   String? profileName;
+
+  /// Tab pembeli: 0 Jelajahi, 1 Aktivitas, 2 Promo, 3 Akun.
+  /// Tiap tab punya navbar sendiri, jadi tab diganti dengan setState
+  /// (bukan push) supaya tombol kembali tidak menumpuk halaman.
+  int buyerTab = 0;
   bool busy = true, failed = false, mismatch = false, loginIntent = false;
   String? message;
 
@@ -646,6 +654,45 @@ class _AccountState extends State<_Account> {
     }
   }
 
+  void _goBuyerTab(int index) => setState(() => buyerTab = index);
+
+  /// Menghubungkan semua halaman pembeli:
+  /// Jelajahi -> Detail Warung -> Keranjang -> Checkout -> Status Pesanan,
+  /// serta tab Aktivitas dan Akun.
+  Widget _buyerTab(String name) {
+    switch (buyerTab) {
+      case 1:
+        return OrderActivityScreen(onNavTap: _goBuyerTab);
+      case 3:
+        return AkunScreen(onNavTap: _goBuyerTab);
+      default:
+        return Consumer<CartProvider>(
+          builder: (context, cart, _) => BuyerHomeScreen(
+            // Key berubah saat datang dari tab Promo agar halaman promo terbuka.
+            key: ValueKey('buyer-home-$buyerTab'),
+            name: name,
+            email: widget.user.email,
+            onSignOut: leave,
+            signOutError: message,
+            loadTenants: () => BuyerTenant.load(_client),
+            cartCount: cart.totalItems,
+            initialShowPromos: buyerTab == 2,
+            // ID warung dari kartu yang dipilih diteruskan ke halaman detail.
+            openTenant: (tenantId) => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => TenantDetailScreen(tenantId: tenantId),
+              ),
+            ),
+            openCart: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CartScreen()),
+            ),
+            openActivity: () => _goBuyerTab(1),
+            openAccount: () => _goBuyerTab(3),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (busy)
@@ -653,14 +700,10 @@ class _AccountState extends State<_Account> {
     final accountRole = stored;
     if (!failed && !mismatch && accountRole == EatsRole.pembeli) {
       final googleName = widget.user.userMetadata?['given_name'] as String?;
-      return BuyerHomeScreen(
-        name: profileName?.isNotEmpty == true
+      return _buyerTab(
+        profileName?.isNotEmpty == true
             ? profileName!
             : (googleName ?? 'Pembeli'),
-        email: widget.user.email,
-        onSignOut: leave,
-        signOutError: message,
-        loadTenants: () => BuyerTenant.load(_client),
       );
     }
     if (!failed && !mismatch && accountRole == EatsRole.kurir) {

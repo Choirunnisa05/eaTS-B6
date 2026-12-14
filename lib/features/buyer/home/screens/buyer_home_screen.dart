@@ -18,6 +18,8 @@ class BuyerHomeScreen extends StatefulWidget {
     this.openActivity,
     this.openAccount,
     this.openNotifications,
+    this.cartCount = 0,
+    this.initialShowPromos = false,
   });
 
   final String name;
@@ -27,6 +29,12 @@ class BuyerHomeScreen extends StatefulWidget {
   final Future<List<BuyerTenant>> Function() loadTenants;
   final ValueChanged<String>? openTenant;
   final VoidCallback? openCart, openActivity, openAccount, openNotifications;
+
+  /// Jumlah item di keranjang, tampil sebagai badge di ikon keranjang.
+  final int cartCount;
+
+  /// True saat dibuka dari tab Promo di halaman lain (Aktivitas/Akun).
+  final bool initialShowPromos;
 
   @override
   State<BuyerHomeScreen> createState() => _BuyerHomeScreenState();
@@ -38,7 +46,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
   final _search = TextEditingController();
   String _query = '';
   bool _openOnly = false;
-  bool _showPromos = false;
+  late bool _showPromos = widget.initialShowPromos;
 
   static const _categoryIcons = {
     BuyerCategory.all: Icons.grid_view_rounded,
@@ -286,7 +294,11 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
                       tooltip: 'Keranjang',
                       onPressed: () =>
                           _openSection(widget.openCart, 'Keranjang'),
-                      icon: const Icon(Icons.shopping_cart_rounded),
+                      icon: Badge(
+                        isLabelVisible: widget.cartCount > 0,
+                        label: Text('${widget.cartCount}'),
+                        child: const Icon(Icons.shopping_cart_rounded),
+                      ),
                     ),
                   ],
                 ),

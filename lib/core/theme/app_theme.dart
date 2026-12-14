@@ -5,9 +5,14 @@ import 'app_colors.dart';
 class AppTheme {
   AppTheme._();
 
+  /// Font acuan Figma, dibundel di assets/PlusJakartaSans.ttf (lihat pubspec).
+  static const fontFamily = 'Plus Jakarta Sans';
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
+      // Berlaku untuk textTheme, primaryTextTheme, dan teks bawaan widget.
+      fontFamily: fontFamily,
 
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
@@ -55,7 +60,12 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          // Gaya tombol mengganti gaya teks bawaan, jadi font ditulis ulang.
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
 
