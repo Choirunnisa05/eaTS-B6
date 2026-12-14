@@ -9,9 +9,12 @@ import '../theme/app_colors.dart';
 // ───────────────────────── Peran ─────────────────────────
 
 /// Warna-warna persis dari Figma (dipakai di layar Akun dan Edit Profil).
-const Color kProfileBg = Color(0xFFF5F7FF);
-const Color kProfileGray = Color(0xFF6B7A99);
-const Color kBuyerBg = Color(0xFFF9F9FF);
+const Color kProfileBg = AppColors.background;
+const Color kProfileGray = AppColors.textSecondary;
+const Color kBuyerBg = AppColors.background;
+
+/// Nama font yang didaftarkan di pubspec.yaml.
+const String kAppFontFamily = 'Plus Jakarta Sans';
 
 enum EatsRole { buyer, seller, courier }
 
@@ -53,15 +56,23 @@ class PhoneFrame extends StatelessWidget {
   }
 }
 
-/// Memakai font Plus Jakarta Sans (sama seperti Figma) khusus untuk layar
-/// profil, tanpa mengubah AppTheme milik tim.
+/// Memastikan layar profil memakai Plus Jakarta Sans dari aset proyek
+/// (assets/PlusJakartaSans.ttf), sama dengan AppTheme, tanpa unduhan runtime.
 class ProfileThemeScope extends StatelessWidget {
   const ProfileThemeScope({super.key, required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return child;
+    final base = Theme.of(context);
+    return Theme(
+      data: base.copyWith(
+        textTheme: base.textTheme.apply(fontFamily: kAppFontFamily),
+        primaryTextTheme:
+            base.primaryTextTheme.apply(fontFamily: kAppFontFamily),
+      ),
+      child: child,
+    );
   }
 }
 
@@ -126,6 +137,8 @@ class ProfileAvatar extends StatelessWidget {
   final Color? ringColor;
   final double ringWidth;
   final double ringGap;
+
+  /// Foto bawaan bila pengguna belum punya avatar_url.
   final String? fallbackAsset;
   final Widget? badge;
 
@@ -149,7 +162,7 @@ class ProfileAvatar extends StatelessWidget {
         : Image.asset(
             fallbackAsset!,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => initials,
+            errorBuilder: (_, _, _) => initials,
           );
 
     final hasUrl = url != null && url!.isNotEmpty;
@@ -175,7 +188,7 @@ class ProfileAvatar extends StatelessWidget {
                   ? Image.network(
                       url!,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => fallback,
+                      errorBuilder: (_, _, _) => fallback,
                     )
                   : fallback,
             ),
@@ -372,6 +385,8 @@ class ProfileField extends StatelessWidget {
   final TextInputType? keyboardType;
   final String? prefixText;
   final Widget? suffix;
+
+  /// true = gaya Pembeli (kotak putih bergaris, label abu-abu).
   final bool outlined;
 
   @override
@@ -403,8 +418,9 @@ class ProfileField extends StatelessWidget {
             fontWeight: FontWeight.w400,
             color: readOnly && !outlined ? kProfileGray : AppColors.primary,
           ),
-          decoration: profileInputDecoration(
-              prefixText: prefixText, suffix: suffix, outlined: outlined),
+          decoration:
+              profileInputDecoration(
+                  prefixText: prefixText, suffix: suffix, outlined: outlined),
         ),
       ],
     );
@@ -442,8 +458,7 @@ class SaveButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textWhite,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
         child: loading
             ? const SizedBox(
@@ -463,7 +478,8 @@ class SaveButton extends StatelessWidget {
                   ],
                   const Text(
                     'Simpan Perubahan',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -474,6 +490,8 @@ class SaveButton extends StatelessWidget {
 
 // ───────────────────────── Navbar bawah ─────────────────────────
 
+/// Navbar bawah umum (3 atau 4 tab) dengan garis kecil di tab aktif.
+/// [buyerStyle]: gaya Pembeli (ikon 26, garis di antara ikon dan teks).
 class ProfileBottomNav extends StatelessWidget {
   const ProfileBottomNav({
     super.key,
@@ -521,8 +539,8 @@ class ProfileBottomNav extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 430),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                  8, buyerStyle ? 14.5 : 10, 8, buyerStyle ? 16 : 12),
+              padding: EdgeInsets.fromLTRB(8, buyerStyle ? 14.5 : 10, 8,
+                  buyerStyle ? 16 : 12),
               child: Row(
                 children: [
                   for (var i = 0; i < items.length; i++)

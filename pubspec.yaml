@@ -28,6 +28,7 @@ flutter:
     - assets/eats.png
     - assets/google.png
     - assets/buyer_home/promo-burger.jpg
+    - assets/images/
   fonts:
     - family: Plus Jakarta Sans
       fonts:
