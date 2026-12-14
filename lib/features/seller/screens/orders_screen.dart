@@ -26,21 +26,6 @@ class OrdersScreen extends StatelessWidget {
           centerTitle: true,
           toolbarHeight: 72,
           title: Text('Pesanan', style: textTheme.titleLarge?.copyWith(color: Colors.white)),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: IconButton(
-                tooltip: 'Notifikasi',
-                onPressed: () {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(const SnackBar(content: Text('Notifikasi belum tersedia')));
-                },
-                style: IconButton.styleFrom(backgroundColor: const Color(0x1AFFFFFF)),
-                icon: const Icon(Icons.notifications, color: Colors.white),
-              ),
-            ),
-          ],
         ),
         body: Column(
           children: [
@@ -145,7 +130,7 @@ class _OrderTabBar extends StatelessWidget {
         indicatorColor: AppColors.primary,
         indicatorWeight: 3,
         indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: const Color(0x141A237E),
+        dividerColor: const Color(0x141B207A),
         tabs: [
           for (final tab in SellerOrderTab.values)
             Tab(
@@ -157,7 +142,7 @@ class _OrderTabBar extends StatelessWidget {
                     const SizedBox(width: 4),
                     Badge.count(
                       count: masukCount,
-                      backgroundColor: const Color(0xFFE53935),
+                      backgroundColor: AppColors.error,
                       largeSize: 20,
                     ),
                   ],
@@ -264,9 +249,16 @@ class _OrderListState extends State<_OrderList> with AutomaticKeepAliveClientMix
                 Icon(Icons.inbox_outlined, size: 48, color: AppColors.textSecondary.withAlpha(150)),
                 const SizedBox(height: 12),
                 Text(
-                  'Belum ada pesanan di tab ${widget.tab.label}',
+                  // Tampilkan penyebab kalau data gagal dimuat atau warung belum ada,
+                  // supaya penjual tidak mengira memang tidak ada pesanan.
+                  provider.error ??
+                      (provider.tenant == null
+                          ? 'Akun ini belum punya warung. Lengkapi data warung di Akun > Edit Profil.'
+                          : 'Belum ada pesanan di tab ${widget.tab.label}'),
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: provider.error != null ? AppColors.error : AppColors.textSecondary,
+                      ),
                 ),
               ],
             )

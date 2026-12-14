@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../models/seller_menu.dart';
 import '../models/seller_order.dart';
 import '../models/seller_tenant.dart';
@@ -17,6 +19,12 @@ abstract class SellerRepository {
 
   /// Supabase: TenantService.updateStatusBuka(tenantId, isOpen)
   Future<void> setTenantOpen(String tenantId, bool isOpen);
+
+  /// Mengubah nama, deskripsi, alamat, telepon, dan foto warung.
+  Future<SellerTenant> updateTenant(SellerTenant tenant);
+
+  /// Mengunggah foto (menu/warung) dan mengembalikan URL publiknya.
+  Future<String> uploadImage(Uint8List bytes, {required String fileName});
 
   /// Supabase: MenuService.getMenusByTenant(tenantId)
   Future<List<SellerMenu>> fetchMenus(String tenantId);
@@ -234,6 +242,19 @@ class DummySellerRepository implements SellerRepository {
   Future<void> setTenantOpen(String tenantId, bool isOpen) async {
     await _wait();
     _tenant = _tenant.copyWith(isOpen: isOpen);
+  }
+
+  @override
+  Future<SellerTenant> updateTenant(SellerTenant tenant) async {
+    await _wait();
+    _tenant = tenant;
+    return tenant;
+  }
+
+  @override
+  Future<String> uploadImage(Uint8List bytes, {required String fileName}) async {
+    await _wait();
+    throw UnsupportedError('Upload foto hanya tersedia saat terhubung ke Supabase.');
   }
 
   @override

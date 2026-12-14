@@ -1,3 +1,4 @@
+import '../../../core/utils/order_status.dart';
 /// Status pesanan.
 ///
 /// [dbValue] adalah teks yang disimpan di kolom `orders.status`. Nilainya
@@ -126,10 +127,8 @@ class SellerOrder {
 
   /// Nomor pesanan yang ditampilkan, contoh "#ORD-001".
   /// Tabel `orders` belum punya kolom nomor pesanan, jadi dibuat dari id.
-  String get displayCode {
-    final short = id.length > 6 ? id.substring(0, 6) : id;
-    return '#ORD-${short.toUpperCase()}';
-  }
+  /// Format sama dengan pembeli & kurir (core/utils/order_status.dart).
+  String get displayCode => '#${orderCodeOf(id)}';
 
   factory SellerOrder.fromMap(Map<String, dynamic> map) {
     final profile = map['profiles'];

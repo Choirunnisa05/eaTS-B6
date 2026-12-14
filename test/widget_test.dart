@@ -170,7 +170,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: provider,
-        child: MaterialApp(theme: AppTheme.lightTheme, home: const SellerHomeScreen()),
+        child: MaterialApp(theme: AppTheme.lightTheme, home: const SellerHomeScreen(autoRefresh: false)),
       ),
     );
     await tester.pumpAndSettle();

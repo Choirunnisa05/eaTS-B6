@@ -7,6 +7,7 @@ import '../providers/seller_provider.dart';
 import '../widgets/menu_item_card.dart';
 import '../widgets/shop_header_card.dart';
 import 'menu_form_screen.dart';
+import 'tenant_form_screen.dart';
 
 /// Tab "Outlet": profil warung dan daftar menu (laporan Bab 2.2.8.1).
 class OutletScreen extends StatelessWidget {
@@ -34,6 +35,25 @@ class OutletScreen extends StatelessWidget {
     }
   }
 
+  /// Buka halaman Edit Warung dengan provider yang sama.
+  Future<void> _openTenantForm(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: context.read<SellerProvider>(),
+          child: const TenantFormScreen(),
+        ),
+      ),
+    );
+    if (result != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result)));
+    }
+  }
+
   Future<void> _run(BuildContext context, Future<void> Function() action) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -45,12 +65,6 @@ class OutletScreen extends StatelessWidget {
     }
   }
 
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$feature belum tersedia')));
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<SellerProvider>();
@@ -58,7 +72,7 @@ class OutletScreen extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9FF),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -74,14 +88,6 @@ class OutletScreen extends StatelessWidget {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Notifikasi',
-            icon: const Icon(Icons.notifications_none),
-            onPressed: () => _showComingSoon(context, 'Notifikasi'),
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       floatingActionButton: tenant == null
           ? null
@@ -118,8 +124,8 @@ class OutletScreen extends StatelessWidget {
                   child: ShopHeaderCard(
                     tenant: tenant,
                     categories: provider.categories,
-                    onEdit: () => _showComingSoon(context, 'Edit warung'),
-                    onPhotoTap: () => _showComingSoon(context, 'Ubah foto warung'),
+                    onEdit: () => _openTenantForm(context),
+                    onPhotoTap: () => _openTenantForm(context),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -170,10 +176,10 @@ class _AddMenuButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Material(
-          color: const Color(0xE61A237E),
+          color: const Color(0xE61B207A),
           shape: const StadiumBorder(),
           elevation: 4,
-          shadowColor: const Color(0x401A237E),
+          shadowColor: const Color(0x401B207A),
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: onPressed,
