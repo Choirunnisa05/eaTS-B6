@@ -2,26 +2,30 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/widgets/app_card.dart';
+import '../services/order_service.dart';
+import '../services/review_service.dart';
 
 /// Warna teks gelap. Sama dengan yang dipakai di layar Status dan Pesanan Tiba.
 /// Belum ada di AppColors (punya Kezia), jadi didefinisikan lokal dulu.
-const _ink = Color(0xFF0F1235);
+const _ink = AppColors.primary;
 
 /// Layar "Beri Ulasan": rating makanan, tag, rating kurir, dan komentar.
 /// Dibuka dari tombol "Konfirmasi Sudah Diterima" di OrderArrivedScreen.
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key});
+  const ReviewScreen({super.key, required this.orderId});
+
+  final String orderId;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
 }
 
 class _ReviewScreenState extends State<ReviewScreen> {
-  // ===== Data dummy, nanti diganti data dari Supabase (OrderService) =====
-  static const String _orderCode = 'K3491';
-  static const String _tenantName = 'Warung Bu Kris';
-  static const String _arrivalNote = 'Pesanan tiba 5 menit lebih awal';
-  static const String _courierName = 'Rizky';
+  final _orderService = OrderService();
+  final _reviewService = ReviewService();
+  BuyerOrder? _order;
+  bool _alreadyReviewed = false;
+  bool _sending = false;
 
   static const List<String> _ratingLabels = [
     'Buruk',
@@ -52,6 +56,26 @@ class _ReviewScreenState extends State<ReviewScreen> {
   final TextEditingController _commentController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _loadOrder();
+  }
+
+  Future<void> _loadOrder() async {
+    try {
+      final order = await _orderService.getOrderById(widget.orderId);
+      final existing = await _reviewService.getReviewByOrder(widget.orderId);
+      if (!mounted) return;
+      setState(() {
+        _order = order;
+        _alreadyReviewed = existing != null;
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat data ulasan: $e');
+    }
+  }
+
+  @override
   void dispose() {
     _commentController.dispose();
     super.dispose();
@@ -63,16 +87,53 @@ class _ReviewScreenState extends State<ReviewScreen> {
     });
   }
 
-  void _submit() {
-    // TODO: kirim ke Supabase lewat ReviewService, isinya:
-    //   _foodRating, _selectedTags, _courierRating, _commentController.text
-    _finish();
+  Future<void> _submit() async {
+    final order = _order;
+    if (_sending) return;
+    if (order == null || _foodRating == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Beri rating makanan terlebih dahulu.'),
+      ));
+      return;
+    }
+    if (_alreadyReviewed) {
+      _finish();
+      return;
+    }
+    setState(() => _sending = true);
+    // Tabel reviews hanya punya satu rating (untuk warung). Tag dan rating
+    // kurir disimpan di komentar supaya tidak hilang.
+    final note = _commentController.text.trim();
+    final comment = [
+      if (_selectedTags.isNotEmpty) _selectedTags.join(', '),
+      if (_courierRating > 0) 'Kurir: $_courierRating/5',
+      if (note.isNotEmpty) note,
+    ].join(' · ');
+    try {
+      await _reviewService.addReview(
+        orderId: order.id,
+        tenantId: order.tenantId,
+        rating: _foodRating,
+        comment: comment,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Terima kasih atas ulasanmu!')),
+      );
+      _finish();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ulasan gagal dikirim: $e')),
+      );
+    }
   }
 
   void _skip() => _finish();
 
   void _finish() {
-    // TODO: arahkan ke layar Aktivitas / Riwayat setelah ulasan terkirim.
+    // Kembali ke halaman utama pembeli (tab Aktivitas tetap menyimpan riwayat).
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
@@ -92,10 +153,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     child: Column(
                       children: [
-                        const _OrderInfoCard(
-                          orderCode: _orderCode,
-                          tenantName: _tenantName,
-                          note: _arrivalNote,
+                        _OrderInfoCard(
+                          orderCode: _order?.code ?? '...',
+                          tenantName: _order?.tenantName ?? 'Memuat...',
+                          note: _alreadyReviewed
+                              ? 'Kamu sudah memberi ulasan untuk pesanan ini'
+                              : 'Pesanan sudah diterima',
                         ),
                         const SizedBox(height: 28),
                         _FoodRatingCard(
@@ -113,7 +176,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         ),
                         const SizedBox(height: 20),
                         _CourierRatingCard(
-                          name: _courierName,
+                          name: _order?.courierName ?? 'Kurir eaTS',
                           rating: _courierRating,
                           onChanged: (v) => setState(() => _courierRating = v),
                         ),
