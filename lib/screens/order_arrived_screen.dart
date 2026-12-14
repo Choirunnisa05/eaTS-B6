@@ -4,80 +4,119 @@ import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../core/widgets/app_card.dart';
 import '../core/widgets/dashed_divider.dart';
+import '../services/order_service.dart';
 import 'review_screen.dart';
 
 /// Warna teks gelap. Sama dengan yang dipakai di order_status_screen.dart.
 /// Belum ada di AppColors (punya Kezia), jadi didefinisikan lokal dulu.
-const _ink = Color(0xFF0F1235);
+const _ink = AppColors.primary;
 
 /// Warna khusus layar ini (belum ada di AppColors).
 const _ratingText = Color(0xFFA66F00);
 
 /// Layar "Pesanan Tiba!" + tombol konfirmasi sudah diterima.
-/// Muncul setelah stepper di OrderStatusScreen mencapai tahap "Tiba di Titik".
-class OrderArrivedScreen extends StatelessWidget {
-  const OrderArrivedScreen({super.key});
+/// Dibuka dari OrderStatusScreen saat pesanan sedang diantar kurir.
+class OrderArrivedScreen extends StatefulWidget {
+  const OrderArrivedScreen({super.key, required this.orderId});
 
-  // ===== Data dummy, nanti diganti data dari Supabase (OrderService) =====
-  // Nilainya sengaja sama dengan OrderStatusScreen supaya konsisten.
-  static const String _courierName = 'Rizky';
-  static const double _courierRating = 4.9;
-  static const String _dropPoint = 'Lobby Gedung Informatika';
-  static const num _deliveryFee = 5000;
-  static const List<Map<String, dynamic>> _items = [
-    {'name': 'Nasi Ayam Geprek', 'qty': 1, 'price': 15000},
-    {'name': 'Es Teh', 'qty': 2, 'price': 2500},
-  ];
+  final String orderId;
 
-  num get _subtotal => _items.fold<num>(
-      0, (sum, i) => sum + (i['price'] as num) * (i['qty'] as int));
-  num get _total => _subtotal + _deliveryFee;
+  @override
+  State<OrderArrivedScreen> createState() => _OrderArrivedScreenState();
+}
 
-  void _confirmReceived(BuildContext context) {
-    // TODO: OrderService.updateStatus(orderId, 'Selesai')
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const ReviewScreen()),
-    );
+class _OrderArrivedScreenState extends State<OrderArrivedScreen> {
+  final _service = OrderService();
+  late Future<BuyerOrder?> _future;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _service.getOrderById(widget.orderId);
+  }
+
+  Future<void> _confirmReceived(BuyerOrder order) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _service.confirmReceived(order.id);
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => ReviewScreen(orderId: order.id)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengonfirmasi pesanan: $e')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          // Dibatasi lebarnya supaya di Chrome tampil seperti layar HP.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: Column(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-                    child: Column(
-                      children: [
-                        const _ArrivalHero(),
-                        const SizedBox(height: 12),
-                        const _ArrivalTitle(point: _dropPoint),
-                        const SizedBox(height: 28),
-                        _SummaryCard(
-                          courierName: _courierName,
-                          courierRating: _courierRating,
-                          items: _items,
-                          deliveryFee: _deliveryFee,
-                          total: _total,
+    return FutureBuilder<BuyerOrder?>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+              body: Center(child: CircularProgressIndicator()));
+        }
+        final order = snapshot.data;
+        if (order == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(child: Text('Pesanan tidak ditemukan.')),
+          );
+        }
+        return Scaffold(
+          body: SafeArea(
+            child: Center(
+              // Dibatasi lebarnya supaya di Chrome tampil seperti layar HP.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                        child: Column(
+                          children: [
+                            const _ArrivalHero(),
+                            const SizedBox(height: 12),
+                            _ArrivalTitle(point: order.deliveryAddress ?? '-'),
+                            const SizedBox(height: 28),
+                            _SummaryCard(
+                              courierName: order.courierName ?? 'Kurir eaTS',
+                              courierRating: 0,
+                              items: [
+                                for (final item in order.items)
+                                  {
+                                    'name': item.name,
+                                    'qty': item.quantity,
+                                    'price': item.unitPrice,
+                                  },
+                              ],
+                              deliveryFee: order.deliveryFee,
+                              total: order.totalAmount,
+                            ),
+                            const SizedBox(height: 20),
+                            const _RatingHint(),
+                          ],
                         ),
-                        const SizedBox(height: 20),
-                        const _RatingHint(),
-                      ],
+                      ),
                     ),
-                  ),
+                    _BottomActions(
+                      onConfirm: _busy ? null : () => _confirmReceived(order),
+                    ),
+                  ],
                 ),
-                _BottomActions(onConfirm: () => _confirmReceived(context)),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -272,7 +311,10 @@ class _SummaryCard extends StatelessWidget {
                         size: 18, color: AppColors.warning),
                     const SizedBox(width: 4),
                     Text(
-                      courierRating.toString(),
+                      // Belum ada tabel rating kurir: 0 berarti kurir baru.
+                      courierRating > 0
+                          ? courierRating.toStringAsFixed(1)
+                          : 'Baru',
                       style: textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: _ratingText,
@@ -381,7 +423,9 @@ class _RatingHint extends StatelessWidget {
 /// Tombol konfirmasi + tautan bantuan, menempel di bagian bawah layar.
 class _BottomActions extends StatelessWidget {
   const _BottomActions({required this.onConfirm});
-  final VoidCallback onConfirm;
+
+  /// Null saat sedang menyimpan (tombol nonaktif).
+  final VoidCallback? onConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +460,11 @@ class _BottomActions extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           TextButton.icon(
-            onPressed: () {}, // TODO: buka halaman bantuan / dukungan
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Hubungi penjual atau kurir lewat nomor di profilnya.'),
+              ),
+            ),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.textSecondary,
             ),

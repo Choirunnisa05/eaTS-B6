@@ -1,85 +1,68 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../core/widgets/app_card.dart';
 import '../core/widgets/buyer_bottom_nav.dart';
-import 'order_status_screen.dart';
+import '../core/utils/order_status.dart';
 import '../core/widgets/dashed_divider.dart';
+import '../features/buyer/cart/models/cart_item.dart';
+import '../features/buyer/cart/providers/cart_provider.dart';
+import '../features/buyer/cart/screens/cart_screen.dart';
+import '../services/order_service.dart';
+import 'order_status_screen.dart';
 
 enum _OrderState { diproses, selesai, dibatalkan }
 
 enum _Filter { semua, aktif, selesai, dibatalkan }
 
-class _OrderSummary {
-  const _OrderSummary({
-    required this.tenantName,
-    required this.date,
-    required this.itemsText,
-    required this.total,
-    required this.state,
-  });
-
-  final String tenantName;
-  final String date;
-  final String itemsText;
-  final num total;
-  final _OrderState state;
+_OrderState _stateOf(String status) {
+  if (status == OrderStatusValue.delivered) return _OrderState.selesai;
+  if (status == OrderStatusValue.cancelled) return _OrderState.dibatalkan;
+  return _OrderState.diproses;
 }
 
+const _bulan = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+];
+
+String _formatDate(DateTime d) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(d.day)} ${_bulan[d.month - 1]} ${d.year} • '
+      '${two(d.hour)}:${two(d.minute)}';
+}
+
+class _OrderSummary {
+  _OrderSummary(this.order) : state = _stateOf(order.status);
+
+  final BuyerOrder order;
+  final _OrderState state;
+
+  String get tenantName => order.tenantName;
+  String get date => _formatDate(order.createdAt);
+  String get itemsText =>
+      order.itemsText.isEmpty ? 'Rincian menu tidak tersedia' : order.itemsText;
+  num get total => order.totalAmount;
+}
+
+/// Tab Aktivitas pembeli: pesanan berjalan + riwayat dari tabel orders.
 class OrderActivityScreen extends StatefulWidget {
-  const OrderActivityScreen({super.key});
+  const OrderActivityScreen({super.key, this.onNavTap});
+
+  /// Pindah tab navigasi bawah pembeli (0 Jelajahi, 1 Aktivitas, 2 Promo, 3 Akun).
+  final ValueChanged<int>? onNavTap;
 
   @override
   State<OrderActivityScreen> createState() => _OrderActivityScreenState();
 }
 
 class _OrderActivityScreenState extends State<OrderActivityScreen> {
-  // ===== Data dummy, nanti diganti OrderService.getMyOrders() =====
-  static const List<_OrderSummary> _orders = [
-    _OrderSummary(
-      tenantName: 'Warung Ibu Siti',
-      date: '12 Jun 2024 • 12:30',
-      itemsText: '1× Nasi Goreng Spesial, 1× Es Teh',
-      total: 25000,
-      state: _OrderState.diproses,
-    ),
-    _OrderSummary(
-      tenantName: 'Ayam Geprek ITS',
-      date: '10 Jun 2024 • 18:15',
-      itemsText: '1× Paket Geprek Blarr Level 5',
-      total: 18000,
-      state: _OrderState.selesai,
-    ),
-    _OrderSummary(
-      tenantName: 'Kopi Kampus',
-      date: '08 Jun 2024 • 09:00',
-      itemsText: '2× Caramel Macchiato',
-      total: 44000,
-      state: _OrderState.dibatalkan,
-    ),
-    _OrderSummary(
-      tenantName: 'Mie Ayam Pak Kumis',
-      date: '06 Jun 2024 • 12:10',
-      itemsText: '1× Mie Ayam Bakso, 1× Es Jeruk',
-      total: 22000,
-      state: _OrderState.selesai,
-    ),
-    _OrderSummary(
-      tenantName: 'Warung Bu Kris',
-      date: '04 Jun 2024 • 13:05',
-      itemsText: '1× Nasi Ayam Geprek, 2× Es Teh',
-      total: 25000,
-      state: _OrderState.selesai,
-    ),
-    _OrderSummary(
-      tenantName: 'Kantin Teknik',
-      date: '02 Jun 2024 • 11:40',
-      itemsText: '1× Soto Ayam',
-      total: 15000,
-      state: _OrderState.dibatalkan,
-    ),
-  ];
+  final _service = OrderService();
+  List<_OrderSummary> _orders = const [];
+  bool _loading = true;
+  String? _error;
 
   _Filter _filter = _Filter.semua;
 
@@ -89,6 +72,33 @@ class _OrderActivityScreenState extends State<OrderActivityScreen> {
     _Filter.selesai: 'Selesai',
     _Filter.dibatalkan: 'Dibatalkan',
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = _orders.isEmpty;
+      _error = null;
+    });
+    try {
+      final orders = await _service.getMyOrders();
+      if (!mounted) return;
+      setState(() {
+        _orders = orders.map(_OrderSummary.new).toList();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Gagal memuat pesanan. Tarik ke bawah untuk mencoba lagi.';
+      });
+    }
+  }
 
   List<_OrderSummary> get _current {
     if (_filter == _Filter.semua || _filter == _Filter.aktif) {
@@ -113,9 +123,32 @@ class _OrderActivityScreenState extends State<OrderActivityScreen> {
     }).toList();
   }
 
-  void _openStatus() {
+  Future<void> _openStatus(_OrderSummary summary) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrderStatusScreen(orderId: summary.order.id),
+      ),
+    );
+    if (mounted) _load();
+  }
+
+  /// "Pesan Lagi": isi ulang keranjang dengan menu dari pesanan ini.
+  void _orderAgain(_OrderSummary summary) {
+    final cart = context.read<CartProvider>();
+    final items = summary.order.items.where((i) => i.menuId != null).toList();
+    if (items.isEmpty) return;
+    cart.clearCart();
+    for (final item in items) {
+      cart.addItem(CartItem(
+        menuId: item.menuId!,
+        tenantId: summary.order.tenantId,
+        name: item.name,
+        price: item.unitPrice.round(),
+        quantity: item.quantity,
+      ));
+    }
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const OrderStatusScreen()),
+      MaterialPageRoute(builder: (_) => const CartScreen()),
     );
   }
 
@@ -123,6 +156,62 @@ class _OrderActivityScreenState extends State<OrderActivityScreen> {
   Widget build(BuildContext context) {
     final current = _current;
     final history = _history;
+
+    Widget content;
+    if (_loading) {
+      content = const Center(child: CircularProgressIndicator());
+    } else if (current.isEmpty && history.isEmpty) {
+      content = RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 120),
+            Center(
+              child: Text(
+                _error ?? 'Belum ada pesanan.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            if (_error == null) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: TextButton(
+                  onPressed: () => widget.onNavTap?.call(0),
+                  child: const Text('Cari makanan di Jelajahi'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    } else {
+      content = RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          children: [
+            if (current.isNotEmpty) ...[
+              const _SectionLabel('PESANAN SAAT INI'),
+              for (final o in current)
+                _OrderCard(order: o, onDetail: () => _openStatus(o)),
+            ],
+            if (history.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const _SectionLabel('RIWAYAT PESANAN'),
+              for (final o in history)
+                _OrderCard(
+                  order: o,
+                  onDetail: () => _openStatus(o),
+                  onOrderAgain: () => _orderAgain(o),
+                ),
+            ],
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       body: SafeArea(
@@ -139,7 +228,7 @@ class _OrderActivityScreenState extends State<OrderActivityScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _ActivityHeader(),
+                      _ActivityHeader(onRefresh: _load),
                       _FilterChips(
                         labels: _filterLabels,
                         selected: _filter,
@@ -148,49 +237,22 @@ class _OrderActivityScreenState extends State<OrderActivityScreen> {
                     ],
                   ),
                 ),
-                Expanded(
-                  child: (current.isEmpty && history.isEmpty)
-                      ? Center(
-                          child: Text(
-                            'Belum ada pesanan.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                          children: [
-                            if (current.isNotEmpty) ...[
-                              const _SectionLabel('PESANAN SAAT INI'),
-                              for (final o in current)
-                                _OrderCard(order: o, onDetail: _openStatus),
-                            ],
-                            if (history.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              const _SectionLabel('RIWAYAT PESANAN'),
-                              for (final o in history)
-                                _OrderCard(
-                                  order: o,
-                                  onDetail: () {
-                                    // TODO: buka detail riwayat / halaman ulasan
-                                  },
-                                ),
-                            ],
-                          ],
-                        ),
-                ),
+                Expanded(child: content),
               ],
             ),
           ),
         ),
       ),
-      bottomNavigationBar: const BuyerBottomNav(currentIndex: 1),
+      bottomNavigationBar:
+          BuyerBottomNav(currentIndex: 1, onTap: widget.onNavTap),
     );
   }
 }
 
 /// Judul + ikon cari dan titik tiga.
 class _ActivityHeader extends StatelessWidget {
-  const _ActivityHeader();
+  const _ActivityHeader({required this.onRefresh});
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -208,12 +270,9 @@ class _ActivityHeader extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.search, color: AppColors.textSecondary),
-            onPressed: () {}, // TODO: pencarian pesanan
-          ),
-          IconButton(
-            icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
-            onPressed: () {},
+            tooltip: 'Muat ulang',
+            icon: const Icon(Icons.refresh, color: AppColors.textSecondary),
+            onPressed: onRefresh,
           ),
         ],
       ),
@@ -296,24 +355,14 @@ class _SectionLabel extends StatelessWidget {
 
 /// Badge status (DIPROSES / SELESAI / DIBATALKAN).
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge(this.state);
-  final _OrderState state;
+  const _StatusBadge(this.status);
+  final String status;
 
   @override
   Widget build(BuildContext context) {
-    late final String label;
-    late final Color color;
-    switch (state) {
-      case _OrderState.diproses:
-        label = 'DIPROSES';
-        color = AppColors.warning;
-      case _OrderState.selesai:
-        label = 'SELESAI';
-        color = AppColors.success;
-      case _OrderState.dibatalkan:
-        label = 'DIBATALKAN';
-        color = AppColors.error;
-    }
+    // Label & warna dari helper bersama supaya sama dengan layar status.
+    final label = orderStatusLabel(status).toUpperCase();
+    final color = orderStatusColor(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
@@ -334,10 +383,15 @@ class _StatusBadge extends StatelessWidget {
 
 /// Satu kartu pesanan. Isi dan tombol menyesuaikan status.
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order, required this.onDetail});
+  const _OrderCard({
+    required this.order,
+    required this.onDetail,
+    this.onOrderAgain,
+  });
 
   final _OrderSummary order;
   final VoidCallback onDetail;
+  final VoidCallback? onOrderAgain;
 
   static const double _buttonHeight = 52;
 
@@ -361,20 +415,7 @@ class _OrderCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
-              width: _buttonHeight,
-              height: _buttonHeight,
-              decoration: BoxDecoration(
-                color: AppColors.secondary,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: IconButton(
-                icon: const Icon(Icons.chat_bubble,
-                    color: AppColors.textWhite, size: 22),
-                onPressed: () {}, // TODO: chat dengan penjual / kurir
-              ),
-            ),
+
           ],
         );
       case _OrderState.selesai:
@@ -398,7 +439,7 @@ class _OrderCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: TextButton(
-                onPressed: () {}, // TODO: isi ulang keranjang dari pesanan ini
+                onPressed: onOrderAgain,
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.textWhite,
                   backgroundColor: AppColors.primary,
@@ -415,7 +456,7 @@ class _OrderCard extends StatelessWidget {
         );
       case _OrderState.dibatalkan:
         return TextButton(
-          onPressed: null, // nonaktif
+          onPressed: onDetail,
           style: TextButton.styleFrom(
             disabledForegroundColor: AppColors.textSecondary,
             disabledBackgroundColor: AppColors.lightBlue,
@@ -489,7 +530,7 @@ class _OrderCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _StatusBadge(order.state),
+                  _StatusBadge(order.order.status),
                 ],
               ),
               const SizedBox(height: 16),
