@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/place_result.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class SearchResultList extends StatelessWidget {
   final List<PlaceResult> results;
@@ -12,9 +13,9 @@ class SearchResultList extends StatelessWidget {
     required this.onSelected,
   });
 
-  static const navy = Color(0xFF1B207A);
-  static const secondaryText = Color(0xFF7E89A5);
-  static const borderColor = Color(0xFFE3E6F0);
+  static const navy = AppColors.primary;
+  static const secondaryText = AppColors.textSecondary;
+  static const borderColor = AppColors.border;
 
   @override
   Widget build(BuildContext context) {

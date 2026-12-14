@@ -7,6 +7,7 @@ import '../providers/cart_provider.dart';
 import '../../checkout/screens/delivery_point_screen.dart';
 import '../../checkout/screens/order_summary_screen.dart';
 import '../../checkout/screens/voucher_selection_screen.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
@@ -16,12 +17,12 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  static const Color navy = Color(0xFF1B207A);
-  static const Color background = Color(0xFFF4F5FC);
-  static const Color secondaryText = Color(0xFF7E89A5);
-  static const Color borderColor = Color(0xFFE3E6F0);
-  static const Color danger = Color(0xFFE5484D);
-  static const Color voucherOrange = Color(0xFFFF9800);
+  static const Color navy = AppColors.primary;
+  static const Color background = AppColors.background;
+  static const Color secondaryText = AppColors.textSecondary;
+  static const Color borderColor = AppColors.border;
+  static const Color danger = AppColors.error;
+  static const Color voucherOrange = AppColors.warning;
 
   final TextEditingController _noteController = TextEditingController();
 
@@ -255,7 +256,7 @@ class _CartScreenState extends State<CartScreen> {
         height: 26,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: const Color(0xFFEEF0FC),
+          color: AppColors.lightBlue,
           border: Border.all(color: borderColor),
         ),
         child: Icon(icon, size: 15, color: navy),

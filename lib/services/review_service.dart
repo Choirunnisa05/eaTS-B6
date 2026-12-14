@@ -22,7 +22,7 @@ class ReviewService {
       'buyer_id': user.id,
       'tenant_id': tenantId,
       'rating': rating,
-      'comment': comment,
+      'comment': (comment == null || comment.trim().isEmpty) ? null : comment.trim(),
     });
   }
 
@@ -41,6 +41,7 @@ class ReviewService {
         .from(Tables.reviews)
         .select()
         .eq('order_id', orderId)
+        .limit(1)
         .maybeSingle();
   }
 }
