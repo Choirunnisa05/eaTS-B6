@@ -11,6 +11,7 @@ import '../widgets/delivery_map.dart';
 import '../widgets/delivery_information_cards.dart';
 import '../widgets/location_search_field.dart';
 import '../widgets/search_result_list.dart';
+import '../../../../core/theme/app_colors.dart';
 
 export '../models/delivery_selection.dart';
 
@@ -23,9 +24,9 @@ class DeliveryPointScreen extends StatefulWidget {
 }
 
 class _DeliveryPointScreenState extends State<DeliveryPointScreen> {
-  static const Color navy = Color(0xFF1B207A);
-  static const Color background = Color(0xFFF4F5FC);
-  static const Color secondaryText = Color(0xFF7E89A5);
+  static const Color navy = AppColors.primary;
+  static const Color background = AppColors.background;
+  static const Color secondaryText = AppColors.textSecondary;
 
   final MapController _mapController = MapController();
   final TextEditingController _searchController =
