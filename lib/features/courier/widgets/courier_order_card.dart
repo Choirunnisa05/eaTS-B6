@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/order_status.dart';
 import '../models/courier_order.dart';
 
 class CourierOrderCard extends StatelessWidget {
@@ -39,7 +40,11 @@ class CourierOrderCard extends StatelessWidget {
 
             const SizedBox(height: 6),
 
-            Text('Status: ${order.status}'),
+            Text('Pemesan: ${order.buyerName}'),
+
+            const SizedBox(height: 6),
+
+            Text('Status: ${orderStatusLabel(order.status)}'),
 
             const Divider(height: 24),
 

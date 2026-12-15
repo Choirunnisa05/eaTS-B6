@@ -98,7 +98,7 @@ class _CourierOrderSuccessScreenState extends State<CourierOrderSuccessScreen> {
               const SizedBox(height: 10),
 
               Text(
-                'Pesanan #${widget.order.id} '
+                'Pesanan #${widget.order.code} '
                 'berhasil diantarkan ke ${widget.buyerName}.',
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium,

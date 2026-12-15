@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/order_status.dart';
+import '../models/courier_order.dart';
+import '../services/courier_order_service.dart';
 
 enum CourierActivityStatus { ongoing, completed, skipped }
 
+/// Satu baris aktivitas kurir, dibentuk dari CourierOrder (tabel orders).
 class CourierActivity {
+  final CourierOrder order;
   final String id;
   final String buyerName;
   final String restaurantName;
@@ -15,6 +20,7 @@ class CourierActivity {
   final bool isPickedUp;
 
   const CourierActivity({
+    required this.order,
     required this.id,
     required this.buyerName,
     required this.restaurantName,
@@ -24,59 +30,86 @@ class CourierActivity {
     required this.status,
     this.isPickedUp = false,
   });
+
+  factory CourierActivity.fromOrder(CourierOrder order) {
+    final created = order.createdAt;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return CourierActivity(
+      order: order,
+      id: order.code,
+      buyerName: order.buyerName,
+      restaurantName: order.tenantName,
+      destination: order.deliveryAddress,
+      time: created == null
+          ? '-'
+          : '${two(created.day)}/${two(created.month)} '
+              '${two(created.hour)}:${two(created.minute)} WIB',
+      deliveryFee: order.deliveryFee,
+      // Tab ketiga berisi pesanan yang dibatalkan setelah diambil kurir.
+      status: order.isOngoing
+          ? CourierActivityStatus.ongoing
+          : order.status == OrderStatusValue.delivered
+              ? CourierActivityStatus.completed
+              : CourierActivityStatus.skipped,
+      isPickedUp: order.isPickedUp,
+    );
+  }
 }
 
 class CourierActivityScreen extends StatefulWidget {
-  const CourierActivityScreen({super.key});
+  const CourierActivityScreen({super.key, this.service, this.onContinue});
+
+  final CourierOrderService? service;
+
+  /// Melanjutkan pengantaran yang sedang berjalan (alur di CourierHomeScreen).
+  final Future<void> Function(CourierOrder order)? onContinue;
 
   @override
-  State<CourierActivityScreen> createState() => _CourierActivityScreenState();
+  State<CourierActivityScreen> createState() => CourierActivityScreenState();
 }
 
-class _CourierActivityScreenState extends State<CourierActivityScreen> {
+class CourierActivityScreenState extends State<CourierActivityScreen> {
+  late final CourierOrderService _service =
+      widget.service ?? CourierOrderService();
   CourierActivityStatus _selectedTab = CourierActivityStatus.ongoing;
+  List<CourierActivity> _activities = const [];
+  bool _loading = true;
+  String? _error;
 
-  // Data simulasi untuk preview.
-  // Nantinya diganti dengan data Supabase.
-  static const List<CourierActivity> _sampleActivities = [
-    CourierActivity(
-      id: 'ORD-006',
-      buyerName: 'Budi',
-      restaurantName: 'Warung Pak Budi',
-      destination: 'Kos Teknik, Jl. Arif Rahman',
-      time: '14:30 WIB',
-      deliveryFee: 5000,
-      status: CourierActivityStatus.ongoing,
-      isPickedUp: true,
-    ),
-    CourierActivity(
-      id: 'ORD-005',
-      buyerName: 'Andi Pratama',
-      restaurantName: 'Warung Mak Sari',
-      destination: 'Gedung Robotika ITS',
-      time: '14:23 WIB',
-      deliveryFee: 6000,
-      status: CourierActivityStatus.completed,
-    ),
-    CourierActivity(
-      id: 'ORD-004',
-      buyerName: 'Budi Santoso',
-      restaurantName: 'Kantin FTI',
-      destination: 'Asrama Mahasiswa Blok B',
-      time: '13:45 WIB',
-      deliveryFee: 5000,
-      status: CourierActivityStatus.completed,
-    ),
-    CourierActivity(
-      id: 'ORD-003',
-      buyerName: 'Pembeli',
-      restaurantName: 'Warung Bu Ani',
-      destination: 'Teknik Mesin Lt. 3',
-      time: '12:30 WIB',
-      deliveryFee: 0,
-      status: CourierActivityStatus.skipped,
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    reload();
+  }
+
+  /// Dipanggil saat tab Aktivitas dibuka dan setelah pengantaran selesai.
+  Future<void> reload() async {
+    setState(() {
+      _loading = _activities.isEmpty;
+      _error = null;
+    });
+    try {
+      final orders = await _service.getMyOrders();
+      if (!mounted) return;
+      setState(() {
+        _activities = orders.map(CourierActivity.fromOrder).toList();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Gagal memuat aktivitas.';
+      });
+    }
+  }
+
+  Future<void> _continue(CourierActivity activity) async {
+    final onContinue = widget.onContinue;
+    if (onContinue == null) return;
+    await onContinue(activity.order);
+    if (mounted) reload();
+  }
 
   String _rupiah(int value) {
     final formatted = value.toString().replaceAllMapped(
@@ -88,13 +121,13 @@ class _CourierActivityScreenState extends State<CourierActivityScreen> {
   }
 
   List<CourierActivity> get _filteredActivities {
-    return _sampleActivities
+    return _activities
         .where((activity) => activity.status == _selectedTab)
         .toList();
   }
 
   int get _completedEarnings {
-    return _sampleActivities
+    return _activities
         .where((activity) => activity.status == CourierActivityStatus.completed)
         .fold(0, (total, activity) => total + activity.deliveryFee);
   }
@@ -123,14 +156,17 @@ class _CourierActivityScreenState extends State<CourierActivityScreen> {
                 children: [
                   _tab('Sedang Berjalan', CourierActivityStatus.ongoing),
                   _tab('Selesai', CourierActivityStatus.completed),
-                  _tab('Dilewati', CourierActivityStatus.skipped),
+                  _tab('Dibatalkan', CourierActivityStatus.skipped),
                 ],
               ),
             ),
 
             // KONTEN AKTIVITAS
             Expanded(
-              child: ListView(
+              child: RefreshIndicator(
+                onRefresh: reload,
+                child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 children: [
                   // RINGKASAN AKTIVITAS
@@ -146,7 +182,7 @@ class _CourierActivityScreenState extends State<CourierActivityScreen> {
                           child: Column(
                             children: [
                               Text(
-                                '${_sampleActivities.length}',
+                                '${_activities.length}',
                                 style: textTheme.titleLarge?.copyWith(
                                   color: AppColors.primary,
                                   fontWeight: FontWeight.bold,
@@ -174,7 +210,7 @@ class _CourierActivityScreenState extends State<CourierActivityScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Penghasilan Simulasi',
+                                'Total Penghasilan',
                                 textAlign: TextAlign.center,
                                 style: textTheme.bodySmall,
                               ),
@@ -187,19 +223,21 @@ class _CourierActivityScreenState extends State<CourierActivityScreen> {
 
                   const SizedBox(height: 12),
 
-                  Text(
-                    'Data simulasi — belum terhubung ke Supabase',
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodySmall,
-                  ),
-
                   const SizedBox(height: 16),
 
-                  if (activities.isEmpty)
+                  if (_loading)
+                    const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_error != null)
+                    Center(child: Text(_error!, style: textTheme.bodySmall))
+                  else if (activities.isEmpty)
                     _emptyState()
                   else
                     ...activities.map(_activityCard),
                 ],
+              ),
               ),
             ),
           ],
@@ -258,8 +296,8 @@ class _CourierActivityScreenState extends State<CourierActivityScreen> {
         statusColor = AppColors.success;
         break;
       case CourierActivityStatus.skipped:
-        statusLabel = 'Dilewati';
-        statusColor = AppColors.warning;
+        statusLabel = 'Dibatalkan';
+        statusColor = AppColors.error;
         break;
     }
 
@@ -396,10 +434,13 @@ class _CourierActivityScreenState extends State<CourierActivityScreen> {
               width: double.infinity,
               height: 44,
               child: ElevatedButton(
-                // Belum terhubung ke halaman pesanan aktual.
-                onPressed: null,
+                onPressed: widget.onContinue == null
+                    ? null
+                    : () => _continue(activity),
                 child: Text(
-                  activity.isPickedUp ? 'Sedang Diantar' : 'Menunggu Pickup',
+                  activity.isPickedUp
+                      ? 'Lanjut ke Pemesan'
+                      : 'Ambil Pesanan di Warung',
                 ),
               ),
             ),
