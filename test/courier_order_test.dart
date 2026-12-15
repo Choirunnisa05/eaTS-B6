@@ -1,7 +1,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/courier/models/courier_order.dart';
+import 'package:eats_b6/features/courier/models/courier_order.dart';
 
 void main() {
   group('CourierOrder Model', () {
@@ -57,6 +57,40 @@ void main() {
       expect(order.items, isEmpty);
       expect(order.tenantName, 'Warung Bu Kris');
       expect(order.totalAmount, 7755);
+    });
+
+    test('Membaca nama pembeli, kode pesanan, dan status pengantaran', () {
+      final order = CourierOrder.fromJson({
+        'id': 'abcdef12-3456-7890-abcd-ef1234567890',
+        'status': 'on_delivery',
+        'courier_id': 'kurir-1',
+        'delivery_address': 'Asrama ITS',
+        'delivery_fee': 3000,
+        'total_amount': 18000,
+        'created_at': '2026-12-10T05:00:00Z',
+        'buyer': {'full_name': 'Budi', 'phone': '0812'},
+        'tenants': {'name': 'Warung Bu Kris', 'address': 'Kantin ITS'},
+        'order_items': [],
+      });
+
+      expect(order.code, 'ORD-ABCDEF');
+      expect(order.buyerName, 'Budi');
+      expect(order.isPickedUp, isTrue);
+      expect(order.isOngoing, isTrue);
+      expect(order.createdAt, isNotNull);
+    });
+
+    test('Pesanan selesai tidak dianggap berjalan', () {
+      final order = CourierOrder.fromJson({
+        'id': 'order-003',
+        'status': 'delivered',
+        'tenants': null,
+        'order_items': [],
+      });
+
+      expect(order.isOngoing, isFalse);
+      expect(order.buyerName, 'Pembeli');
+      expect(order.tenantName, 'Restoran');
     });
   });
 }

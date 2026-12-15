@@ -8,7 +8,9 @@ class CourierActiveOrderScreen extends StatefulWidget {
   final String buyerName;
   final bool isPreview;
   final bool isReadyForPickup;
-  final VoidCallback? onPickupConfirmed;
+  /// Dipanggil saat kurir menekan konfirmasi ambil pesanan.
+  /// Bersifat async karena memperbarui status di Supabase.
+  final Future<void> Function()? onPickupConfirmed;
 
   const CourierActiveOrderScreen({
     super.key,
@@ -39,15 +41,18 @@ class _CourierActiveOrderScreenState extends State<CourierActiveOrderScreen> {
     return !_pickupConfirmed && (widget.isPreview || widget.isReadyForPickup);
   }
 
-  void _confirmPickup() {
+  Future<void> _confirmPickup() async {
     if (!_canConfirmPickup) return;
 
     setState(() {
       _pickupConfirmed = true;
     });
 
-    if (widget.onPickupConfirmed != null) {
-      widget.onPickupConfirmed!();
+    final callback = widget.onPickupConfirmed;
+    if (callback != null) {
+      await callback();
+      // Kalau update gagal, halaman masih terbuka: aktifkan tombol lagi.
+      if (mounted) setState(() => _pickupConfirmed = false);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Simulasi: pesanan sudah diambil.')),
@@ -85,7 +90,7 @@ class _CourierActiveOrderScreenState extends State<CourierActiveOrderScreen> {
                             Text('Pesanan Aktif', style: textTheme.titleLarge),
                             const SizedBox(height: 4),
                             Text(
-                              '#${order.id}',
+                              '#${order.code}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.bodySmall,

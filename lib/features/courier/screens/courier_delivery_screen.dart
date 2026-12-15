@@ -143,7 +143,7 @@ class CourierDeliveryScreen extends StatelessWidget {
                         const SizedBox(height: 8),
 
                         Text(
-                          'ID Pesanan: ${order.id}',
+                          'ID Pesanan: ${order.code}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.bodySmall,
