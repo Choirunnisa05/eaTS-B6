@@ -1,3 +1,5 @@
+import '../utils/delivery_fee.dart';
+
 class DeliverySelection {
   final String locationName;
   final String locationAddress;
@@ -24,4 +26,7 @@ class DeliverySelection {
     this.preparationMinutes = 0,
     this.fromStore = false,
   });
+
+  /// Ongkos kirim sesuai jarak warung -> titik antar (lihat DeliveryFee).
+  int get deliveryFee => DeliveryFee.forDistance(distanceInMeters);
 }
