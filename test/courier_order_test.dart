@@ -92,5 +92,31 @@ void main() {
       expect(order.buyerName, 'Pembeli');
       expect(order.tenantName, 'Restoran');
     });
+
+    test('Menghitung jarak warung ke titik antar', () {
+      final order = CourierOrder.fromJson({
+        'id': 'order-004',
+        'status': 'preparing',
+        'delivery_latitude': -7.2795,
+        'delivery_longitude': 112.7975,
+        'tenants': {'name': 'Warung Bu Kris', 'latitude': -7.2820, 'longitude': 112.7950},
+        'order_items': [],
+      });
+
+      expect(order.distanceInMeters, isNotNull);
+      expect(order.distanceInMeters!, greaterThan(300));
+      expect(order.distanceText, contains('menit'));
+    });
+
+    test('Tanpa koordinat warung, jarak tidak ditampilkan', () {
+      final order = CourierOrder.fromJson({
+        'id': 'order-005',
+        'status': 'preparing',
+        'tenants': {'name': 'Mie Ayam Pak Kumis'},
+        'order_items': [],
+      });
+
+      expect(order.distanceText, isNull);
+    });
   });
 }
