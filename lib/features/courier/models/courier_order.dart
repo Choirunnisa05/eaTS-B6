@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import '../../../core/utils/order_status.dart';
 
 class CourierOrder {
@@ -15,6 +17,12 @@ class CourierOrder {
   final String? buyerPhone;
   final DateTime? createdAt;
 
+  /// Titik warung (tenants) dan titik antar (orders.delivery_latitude/longitude).
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final double? deliveryLatitude;
+  final double? deliveryLongitude;
+
   const CourierOrder({
     required this.id,
     required this.status,
@@ -29,7 +37,39 @@ class CourierOrder {
     this.buyerName = 'Pembeli',
     this.buyerPhone,
     this.createdAt,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.deliveryLatitude,
+    this.deliveryLongitude,
   });
+
+  /// Jarak garis lurus warung -> titik antar (meter), null kalau
+  /// koordinat warung atau titik antar belum ada.
+  double? get distanceInMeters {
+    if (pickupLatitude == null ||
+        pickupLongitude == null ||
+        deliveryLatitude == null ||
+        deliveryLongitude == null) {
+      return null;
+    }
+    return const Distance().as(
+      LengthUnit.Meter,
+      LatLng(pickupLatitude!, pickupLongitude!),
+      LatLng(deliveryLatitude!, deliveryLongitude!),
+    );
+  }
+
+  /// Contoh: "±1,2 km · ±5 menit". Kecepatan motor di kampus dianggap
+  /// ±20 km/jam (3 menit per km), minimal 2 menit.
+  String? get distanceText {
+    final meters = distanceInMeters;
+    if (meters == null) return null;
+    final distance = meters < 1000
+        ? '±${meters.round()} m'
+        : '±${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+    final minutes = ((meters / 1000) * 3).ceil();
+    return '$distance · ±${minutes < 2 ? 2 : minutes} menit';
+  }
 
   /// Kode pendek yang sama dengan tampilan pembeli & penjual (ORD-XXXXXX).
   String get code => orderCodeOf(id);
@@ -61,6 +101,10 @@ class CourierOrder {
       buyerName: buyer?['full_name']?.toString() ?? 'Pembeli',
       buyerPhone: buyer?['phone']?.toString(),
       createdAt: DateTime.tryParse('${json['created_at']}')?.toLocal(),
+      pickupLatitude: (tenant?['latitude'] as num?)?.toDouble(),
+      pickupLongitude: (tenant?['longitude'] as num?)?.toDouble(),
+      deliveryLatitude: (json['delivery_latitude'] as num?)?.toDouble(),
+      deliveryLongitude: (json['delivery_longitude'] as num?)?.toDouble(),
       items: rawItems
           .map(
             (item) => CourierOrderItem.fromJson(item as Map<String, dynamic>),

@@ -326,7 +326,8 @@ class _NewOrderBottomSheetState extends State<NewOrderBottomSheet> {
                                   Text(
                                     widget.isSimulation
                                         ? '±350 m · ±5 menit (simulasi)'
-                                        : 'Belum tersedia',
+                                        : order.distanceText ??
+                                            'Lokasi warung belum diatur',
                                     style: textTheme.bodyMedium,
                                   ),
                                 ],

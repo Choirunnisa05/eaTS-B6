@@ -529,7 +529,7 @@ class _BuyerHomeScreenState extends State<BuyerHomeScreen> {
 
   static const _promos = [
     ('Diskon 50%\nSetiap Senin', 'assets/buyer_home/promo-burger.jpg'),
-    ('Gratis Ongkir\nArea Kampus', null),
+    ('Ongkir Mulai\nRp3.000', null),
   ];
 
   Widget _promoPage(BuildContext context) => ListView(

@@ -42,7 +42,13 @@ class SellerGate extends StatelessWidget {
           // Key berdasarkan id akun: kalau ganti akun, provider dibuat ulang
           // sehingga data penjual sebelumnya tidak terbawa.
           key: ValueKey(user.id),
-          create: (_) => SellerProvider(SupabaseSellerRepository())..load(),
+          // Stok dikurangi dan dikembalikan oleh trigger database
+          // (supabase_stok_otomatis.sql), jadi aplikasi tidak ikut
+          // mengembalikan stok saat menolak pesanan (supaya tidak dobel).
+          create: (_) => SellerProvider(
+            SupabaseSellerRepository(),
+            restoreStockOnReject: false,
+          )..load(),
           child: const SellerHomeScreen(),
         );
       },

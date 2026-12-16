@@ -167,7 +167,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
           'p_delivery_notes': _delivery.additionalNote,
           'p_delivery_latitude': _delivery.latitude,
           'p_delivery_longitude': _delivery.longitude,
-          'p_delivery_fee': 0,
+          'p_delivery_fee': _delivery.deliveryFee,
           'p_items': orderItems,
         },
       );
@@ -282,9 +282,9 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     final subtotal = cart.totalPrice;
     final totalProducts = cart.totalItems;
 
-    // Ongkir area kampus gratis (sesuai promo di Beranda), jadi RPC
-    // juga dikirim p_delivery_fee = 0. Ubah di dua tempat bila tarif berlaku.
-    const int shippingFee = 0;
+    // Ongkir dihitung dari jarak warung -> titik antar (DeliveryFee),
+    // nilai yang sama dikirim ke RPC sebagai p_delivery_fee.
+    final int shippingFee = _delivery.deliveryFee;
     final total = subtotal + shippingFee;
 
     return Scaffold(
@@ -588,8 +588,8 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
           const SizedBox(height: 10),
           _summaryRow(
             'Ongkos Kirim',
-            shippingFee == 0
-                ? 'Belum ditentukan'
+            _delivery.distanceInMeters == null
+                ? '${_rupiah(shippingFee)} (tarif dasar)'
                 : _rupiah(shippingFee),
           ),
           const Divider(color: borderColor, height: 25),

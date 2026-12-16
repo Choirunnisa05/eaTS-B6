@@ -53,6 +53,8 @@ class _CartScreenState extends State<CartScreen> {
     final cart = context.watch<CartProvider>();
     final items = cart.items;
 
+    // Ongkir baru diketahui setelah titik antar dipilih (lihat DeliveryFee),
+    // jadi di keranjang belum ikut dijumlahkan.
     const int shippingFee = 0;
     const int voucherDiscount = 0;
 
@@ -382,7 +384,7 @@ class _CartScreenState extends State<CartScreen> {
           _summaryRow(
             'Ongkos Kirim',
             shippingFee == 0
-                ? 'Menunggu lokasi'
+                ? 'Mulai Rp3.000'
                 : formatRupiah(shippingFee),
           ),
           const SizedBox(height: 10),

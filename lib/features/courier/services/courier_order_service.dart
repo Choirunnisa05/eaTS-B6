@@ -24,12 +24,16 @@ class CourierOrderService {
     buyer_id,
     delivery_address,
     delivery_notes,
+    delivery_latitude,
+    delivery_longitude,
     delivery_fee,
     total_amount,
     created_at,
     tenants (
       name,
-      address
+      address,
+      latitude,
+      longitude
     ),
     order_items (
       menu_name,

@@ -46,6 +46,11 @@ class CourierOrderCard extends StatelessWidget {
 
             Text('Status: ${orderStatusLabel(order.status)}'),
 
+            if (order.distanceText != null) ...[
+              const SizedBox(height: 6),
+              Text('Jarak: ${order.distanceText}'),
+            ],
+
             const Divider(height: 24),
 
             Text('Detail Pesanan', style: textTheme.titleSmall),
