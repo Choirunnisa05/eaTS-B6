@@ -16,9 +16,9 @@ class SellerProvider extends ChangeNotifier {
 
   final SellerRepository _repository;
 
-  /// Kembalikan stok menu saat pesanan ditolak.
-  /// Set false kalau function database `create_order_with_items` ternyata
-  /// tidak mengurangi stok saat pesanan dibuat (supaya stok tidak bertambah).
+  /// Kembalikan stok menu dari aplikasi saat pesanan ditolak.
+  /// False untuk Supabase, karena trigger database sudah mengurangi stok saat
+  /// checkout dan mengembalikannya saat pesanan dibatalkan.
   final bool restoreStockOnReject;
 
   SellerTenant? _tenant;
@@ -78,7 +78,14 @@ class SellerProvider extends ChangeNotifier {
     try {
       final tenant = await _repository.fetchMyTenant();
       _tenant = tenant;
-      _orders = tenant == null ? const [] : await _repository.fetchOrders(tenant.id);
+      if (tenant == null) {
+        _orders = const [];
+        _menus = const [];
+      } else {
+        _orders = await _repository.fetchOrders(tenant.id);
+        // Stok berubah saat pembeli checkout, jadi menu ikut dimuat ulang.
+        _menus = await _repository.fetchMenus(tenant.id);
+      }
       _error = null;
       notifyListeners();
     } catch (e) {
@@ -182,11 +189,19 @@ class SellerProvider extends ChangeNotifier {
   /// Tolak pesanan: pindah ke tab Batal dan stok menu dikembalikan
   /// (laporan Bab 2.2.7.3).
   ///
-  /// Catatan: nanti saat tersambung ke Supabase, pengembalian stok lebih aman
-  /// dibuat sebagai trigger/function di database supaya tidak dobel.
+  /// Dengan Supabase, stok dikembalikan oleh trigger database
+  /// (`restoreStockOnReject` = false), lalu menu cukup dimuat ulang.
+  /// Data contoh (DummySellerRepository) tetap mengembalikan stok di sini.
   Future<void> rejectOrder(SellerOrder order) async {
     await _setOrderStatus(order, OrderStatus.dibatalkan);
-    if (!restoreStockOnReject) return;
+    if (!restoreStockOnReject) {
+      final tenant = _tenant;
+      if (tenant != null) {
+        _menus = await _repository.fetchMenus(tenant.id);
+        notifyListeners();
+      }
+      return;
+    }
     for (final item in order.items) {
       final menu = item.menuId == null ? null : menuById(item.menuId!);
       if (menu == null) continue;
