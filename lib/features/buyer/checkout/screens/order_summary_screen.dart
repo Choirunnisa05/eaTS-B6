@@ -58,12 +58,17 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     return 'Rp$result';
   }
 
+  /// Estimasi tiba = waktu persiapan menu terlama + waktu antar dari warung.
   String _estimatedArrival() {
     final duration = _delivery.durationInSeconds;
+    final preparation = _delivery.preparationMinutes;
 
-    if (duration == null) return 'Belum tersedia';
+    if (duration == null) {
+      // Rute belum bisa dihitung: tampilkan minimal waktu persiapannya.
+      return preparation > 0 ? '~$preparation Menit + antar' : 'Belum tersedia';
+    }
 
-    final minutes = (duration / 60).ceil();
+    final minutes = (duration / 60).ceil() + preparation;
 
     if (minutes <= 0) return 'Kurang dari 1 menit';
 

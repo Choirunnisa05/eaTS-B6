@@ -78,11 +78,15 @@ class RouteInformationCard extends StatelessWidget {
   final bool isLoading;
   final String? error;
 
+  /// True kalau rute dihitung dari titik warung.
+  final bool fromStore;
+
   const RouteInformationCard({
     super.key,
     required this.route,
     required this.isLoading,
     required this.error,
+    this.fromStore = false,
   });
 
   static const navy = AppColors.primary;
@@ -120,7 +124,7 @@ class RouteInformationCard extends StatelessWidget {
               Expanded(
                 child: _value(
                   Icons.route,
-                  'Jarak rute',
+                  fromStore ? 'Jarak dari warung' : 'Jarak rute',
                   isLoading ? 'Menghitung...' : _distance(),
                 ),
               ),
@@ -128,18 +132,20 @@ class RouteInformationCard extends StatelessWidget {
               Expanded(
                 child: _value(
                   Icons.access_time,
-                  'Estimasi waktu',
+                  fromStore ? 'Waktu antar' : 'Estimasi waktu',
                   isLoading ? 'Menghitung...' : _duration(),
                 ),
               ),
             ],
           ),
-          if (error != null) ...[
+          if (error != null || !fromStore) ...[
             const SizedBox(height: 9),
             Text(
-              error!,
+              error ??
+                  'Lokasi warung belum diatur penjual, jadi jarak dihitung '
+                      'dari lokasimu saat ini.',
               style: const TextStyle(
-                color: Colors.orange,
+                color: AppColors.warning,
                 fontSize: 10,
               ),
             ),
