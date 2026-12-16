@@ -7,6 +7,12 @@ class DeliverySelection {
   final double? distanceInMeters;
   final double? durationInSeconds;
 
+  /// Waktu persiapan terlama dari menu yang dipesan (menit).
+  final int preparationMinutes;
+
+  /// True kalau jarak dihitung dari titik warung (bukan lokasi perangkat).
+  final bool fromStore;
+
   const DeliverySelection({
     required this.locationName,
     required this.locationAddress,
@@ -15,5 +21,7 @@ class DeliverySelection {
     required this.longitude,
     this.distanceInMeters,
     this.durationInSeconds,
+    this.preparationMinutes = 0,
+    this.fromStore = false,
   });
 }

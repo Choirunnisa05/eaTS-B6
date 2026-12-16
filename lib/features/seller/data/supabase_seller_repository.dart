@@ -80,6 +80,8 @@ class SupabaseSellerRepository implements SellerRepository {
           'address': tenant.address,
           'phone': tenant.phone,
           'image_url': tenant.imageUrl,
+          'latitude': tenant.latitude,
+          'longitude': tenant.longitude,
         })
         .eq('id', tenant.id)
         .select('id');

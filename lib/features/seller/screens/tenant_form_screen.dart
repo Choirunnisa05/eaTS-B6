@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../providers/seller_provider.dart';
+import '../utils/current_location.dart';
 import '../utils/photo_picker.dart';
 import '../widgets/menu_image.dart';
 
-/// Halaman Edit Warung: nama, deskripsi, alamat, telepon, dan foto warung.
+/// Halaman Edit Warung: nama, deskripsi, alamat, telepon, foto, dan titik
+/// lokasi warung di peta (dipakai pembeli untuk menghitung jarak & estimasi).
 ///
 /// Dibuka dari tombol "Edit" (atau foto) di kartu warung pada tab Outlet.
 /// Data disimpan ke tabel `tenants` lewat SellerProvider.updateTenant,
@@ -27,8 +31,11 @@ class _TenantFormScreenState extends State<TenantFormScreen> {
   late final TextEditingController _phoneController;
 
   String? _imageUrl;
+  double? _latitude;
+  double? _longitude;
   bool _isSaving = false;
   bool _isUploading = false;
+  bool _isLocating = false;
 
   @override
   void initState() {
@@ -39,6 +46,32 @@ class _TenantFormScreenState extends State<TenantFormScreen> {
     _addressController = TextEditingController(text: tenant?.address ?? '');
     _phoneController = TextEditingController(text: tenant?.phone ?? '');
     _imageUrl = tenant?.imageUrl;
+    _latitude = tenant?.latitude;
+    _longitude = tenant?.longitude;
+  }
+
+  /// Isi titik warung dari GPS. Paling akurat kalau dibuka saat berada di warung.
+  Future<void> _useCurrentLocation() async {
+    if (_isLocating) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isLocating = true);
+    try {
+      final coords = await getCurrentCoordinates();
+      if (!mounted) return;
+      setState(() {
+        _latitude = coords.latitude;
+        _longitude = coords.longitude;
+      });
+    } catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('${e.toString().replaceFirst('Exception: ', '')} '
+              'Kamu juga bisa mengetuk peta untuk memilih titik warung.'),
+        ));
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
+    }
   }
 
   @override
@@ -87,6 +120,8 @@ class _TenantFormScreenState extends State<TenantFormScreen> {
           address: _addressController.text.trim(),
           phone: _phoneController.text.trim(),
           imageUrl: _imageUrl,
+          latitude: _latitude,
+          longitude: _longitude,
         ),
       );
       navigator.pop('Data warung disimpan');
@@ -187,7 +222,17 @@ class _TenantFormScreenState extends State<TenantFormScreen> {
                     keyboardType: TextInputType.phone,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   ),
-                  const SizedBox(height: 8),
+                  _LocationSection(
+                    latitude: _latitude,
+                    longitude: _longitude,
+                    isLocating: _isLocating,
+                    onUseCurrentLocation: _useCurrentLocation,
+                    onPick: (point) => setState(() {
+                      _latitude = point.latitude;
+                      _longitude = point.longitude;
+                    }),
+                  ),
+                  const SizedBox(height: 16),
                   FilledButton(
                     onPressed: _isSaving ? null : _save,
                     child: _isSaving
@@ -240,6 +285,109 @@ class _TenantFormScreenState extends State<TenantFormScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Bagian "Lokasi Warung": peta kecil + tombol pakai lokasi sekarang.
+/// Ketuk peta untuk memindahkan titik warung secara manual.
+class _LocationSection extends StatelessWidget {
+  const _LocationSection({
+    required this.latitude,
+    required this.longitude,
+    required this.isLocating,
+    required this.onUseCurrentLocation,
+    required this.onPick,
+  });
+
+  final double? latitude;
+  final double? longitude;
+  final bool isLocating;
+  final VoidCallback onUseCurrentLocation;
+  final ValueChanged<LatLng> onPick;
+
+  /// Titik awal peta saat warung belum punya lokasi (area kampus ITS).
+  static const _kampus = LatLng(-7.2820, 112.7950);
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final point = (latitude != null && longitude != null)
+        ? LatLng(latitude!, longitude!)
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Lokasi Warung di Peta',
+          style: textTheme.titleSmall?.copyWith(color: AppColors.primary),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          point == null
+              ? 'Belum diatur. Pembeli belum bisa melihat jarak dan estimasi antar.'
+              : 'Titik: ${latitude!.toStringAsFixed(6)}, ${longitude!.toStringAsFixed(6)}',
+          style: textTheme.bodySmall?.copyWith(
+            color: point == null ? AppColors.error : AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 180,
+            child: FlutterMap(
+              // Key berubah saat titik berubah supaya peta ikut berpindah.
+              key: ValueKey(point),
+              options: MapOptions(
+                initialCenter: point ?? _kampus,
+                initialZoom: point == null ? 15 : 17,
+                onTap: (_, tapped) => onPick(tapped),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'eats_b6',
+                  maxZoom: 19,
+                ),
+                if (point != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: point,
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.topCenter,
+                        child: const Icon(
+                          Icons.storefront,
+                          color: AppColors.primary,
+                          size: 36,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: isLocating ? null : onUseCurrentLocation,
+          icon: isLocating
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.my_location),
+          label: const Text('Pakai Lokasi Saya Sekarang'),
+        ),
+        Text(
+          'Tekan tombol saat berada di warung, atau ketuk peta untuk memilih titik.',
+          style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+        ),
+      ],
     );
   }
 }

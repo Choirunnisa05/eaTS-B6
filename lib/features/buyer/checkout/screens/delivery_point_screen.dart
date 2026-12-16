@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
+import '../../cart/providers/cart_provider.dart';
 import '../models/delivery_selection.dart';
 import '../providers/checkout_provider.dart';
 import '../widgets/delivery_map.dart';
@@ -43,8 +44,23 @@ class _DeliveryPointScreenState extends State<DeliveryPointScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      context.read<CheckoutProvider>().initializeLocation();
+      _prepare();
     });
+  }
+
+  /// Muat titik warung & waktu persiapan dari keranjang, lalu cari lokasi
+  /// pembeli. Urutannya penting: rute dihitung dari titik warung.
+  Future<void> _prepare() async {
+    final checkout = context.read<CheckoutProvider>();
+    final items = context.read<CartProvider>().items;
+    if (items.isNotEmpty) {
+      await checkout.loadStore(
+        tenantId: items.first.tenantId,
+        menuIds: items.map((item) => item.menuId).toSet().toList(),
+      );
+    }
+    if (!mounted) return;
+    await checkout.initializeLocation();
   }
 
   @override
@@ -71,7 +87,7 @@ class _DeliveryPointScreenState extends State<DeliveryPointScreen> {
     if (provider.selectedPosition == null) {
       provider.selectLocation(
         CheckoutProvider.fallbackPosition,
-        calculateRoute: false,
+        calculateRoute: provider.storePosition != null,
       );
     }
   }
@@ -172,6 +188,7 @@ class _DeliveryPointScreenState extends State<DeliveryPointScreen> {
                 initialPosition: initialPosition,
                 currentPosition: checkout.currentPosition,
                 selectedPosition: checkout.selectedPosition,
+                storePosition: checkout.storePosition,
                 routeInfo: checkout.routeInfo,
                 isLoadingLocation: checkout.isLoadingLocation,
                 onMapReady: _onMapReady,
@@ -238,6 +255,7 @@ class _DeliveryPointScreenState extends State<DeliveryPointScreen> {
                       route: checkout.routeInfo,
                       isLoading: checkout.isLoadingRoute,
                       error: checkout.routeError,
+                      fromStore: checkout.storePosition != null,
                     ),
                     const SizedBox(height: 16),
                     _sectionTitle('KOORDINAT TITIK ANTAR'),

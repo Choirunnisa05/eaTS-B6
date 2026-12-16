@@ -128,6 +128,22 @@ class OutletScreen extends StatelessWidget {
                     onPhotoTap: () => _openTenantForm(context),
                   ),
                 ),
+                // Pengingat: tanpa titik warung, pembeli tidak melihat jarak
+                // dan estimasi antar di checkout.
+                if (!tenant.hasLocation) ...[
+                  const SizedBox(height: 12),
+                  Card(
+                    color: AppColors.warning.withValues(alpha: 0.15),
+                    elevation: 0,
+                    child: ListTile(
+                      leading: const Icon(Icons.location_off_outlined, color: AppColors.primary),
+                      title: const Text('Lokasi warung belum diatur'),
+                      subtitle: const Text('Atur titik di peta agar pembeli melihat jarak dan estimasi antar.'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _openTenantForm(context),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 24),
                 Text('Daftar Menu', style: textTheme.titleLarge),
                 Text(

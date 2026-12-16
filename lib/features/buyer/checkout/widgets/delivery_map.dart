@@ -10,6 +10,9 @@ class DeliveryMap extends StatelessWidget {
   final LatLng initialPosition;
   final LatLng? currentPosition;
   final LatLng? selectedPosition;
+
+  /// Titik warung, asal rute kurir.
+  final LatLng? storePosition;
   final RouteInfo? routeInfo;
   final bool isLoadingLocation;
   final VoidCallback onMapReady;
@@ -22,6 +25,7 @@ class DeliveryMap extends StatelessWidget {
     required this.initialPosition,
     required this.currentPosition,
     required this.selectedPosition,
+    this.storePosition,
     required this.routeInfo,
     required this.isLoadingLocation,
     required this.onMapReady,
@@ -64,6 +68,30 @@ class DeliveryMap extends StatelessWidget {
                 ),
               MarkerLayer(
                 markers: [
+                  if (storePosition != null)
+                    Marker(
+                      point: storePosition!,
+                      width: 48,
+                      height: 55,
+                      child: const Column(
+                        children: [
+                          Icon(
+                            Icons.storefront,
+                            color: AppColors.primary,
+                            size: 27,
+                          ),
+                          Text(
+                            'Warung',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                              backgroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (currentPosition != null)
                     Marker(
                       point: currentPosition!,
