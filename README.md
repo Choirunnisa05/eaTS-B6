@@ -167,15 +167,15 @@ Ongkos kirim dihitung di `features/buyer/checkout/utils/delivery_fee.dart` berda
  
 ## Tim
  
-| Nama | NRP | Bagian |
-| --- | --- | --- |
-| Choirunnisa' Irianti | 5026241010 | Keranjang dan checkout |
-| Afisya Nasywa Tsabitah | 5026241035 | Detail warung dan menu |
-| A. Kezia J.I. Manurung | 5026241076 | Kurir |
-| Muhammad Fasha Asshofa | 5026241095 | Autentikasi dan beranda pembeli |
-| Shabrina Qutrinada | 5026241133 | Akun, edit profil, dan pengaturan |
-| Daniel Evan Aditya Nugraha | 5026241135 | Penjual |
-| Nafisa Putri Az Zahroh | 5026241184 | Status pesanan, aktivitas, dan ulasan |
+| Nama | NRP | Bagian | Github Username |
+| --- | --- | --- | --- |
+| Choirunnisa' Irianti | 5026241010 | Keranjang dan checkout | Choirunnisa05 |
+| Afisya Nasywa Tsabitah | 5026241035 | Detail warung dan menu | afisyaanasywa |
+| A. Kezia J.I. Manurung | 5026241076 | Kurir | auliakeziaa |
+| Muhammad Fasha Asshofa | 5026241095 | Autentikasi dan beranda pembeli | fasshofafasha-code |
+| Shabrina Qutrinada | 5026241133 | Akun, edit profil, dan pengaturan | ShabrinaQutrinada |
+| Daniel Evan Aditya Nugraha | 5026241135 | Penjual | VGAdit |
+| Nafisa Putri Az Zahroh | 5026241184 | Status pesanan, aktivitas, dan ulasan | nafisaputri-cmd |
  
 Dosen pengampu: Rahmatika Jagad Pramundito, S.Kom., M.Kom.
  
